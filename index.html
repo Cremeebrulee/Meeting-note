@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v16</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v17</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -303,7 +303,7 @@ function renderNotes(){const m=M();
  $('#summary').innerHTML=m.summary.length?m.summary.map(x=>`<li>${esc(x)}</li>`).join(''):'<li class="empty" style="list-style:none;margin-inline-start:-18px">정리하면 여기 나와</li>'}
 function renderHead(){const m=M();if(document.activeElement!==$('#title'))$('#title').value=m.title;
  renderSide();
- $('#lang').textContent=cfg.lang==='ko-KR'?'한국어로 듣기':'English로 듣기';
+ $('#lang').textContent=({'ko-KR':'한국어로 듣기','en-US':'English로 듣기','fr-FR':'Français로 듣기'})[cfg.lang]||'한국어로 듣기';
  $('#auto').checked=cfg.auto!==false;
  $('#sync').classList.toggle('on',!!syncOn())}
 function renderAll(){renderHead();renderLines();renderNotes()}
@@ -316,7 +316,7 @@ function warm(){if(!hasTr)return;getTr('ko','en').catch(()=>{});getTr('en','ko')
 async function translate(l){
  l.err=0;l.tr='';setTr(l);
  if(!hasTr){l.err='na';setTr(l);return}
- try{const ko=isKo(l.o);const t=await getTr(ko?'ko':'en',ko?'en':'ko');l.tr=(await t.translate(l.o)).trim()}
+ try{const src=isKo(l.o)?'ko':(l.lang==='fr'?'fr':'en');const t=await getTr(src,src==='ko'?'en':'ko');l.tr=(await t.translate(l.o)).trim()}
  catch(e){l.err=1}
  setTr(l);touch()}
 
@@ -339,7 +339,7 @@ ${l.o}`),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),5000))]);
   const t=String(out).trim().split('\n')[0].replace(/^["'“]|["'”]$/g,'').trim();
   if(t&&t!==l.o&&t.length<l.o.length*1.6+10){l.raw=l.o;l.o=t;const el=document.getElementById('o_'+l.id);if(el)el.textContent=t}
  }catch(e){}}
-function addLine(text){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};m.lines.push(l);
+function addLine(text,lang){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};if(lang)l.lang=lang;m.lines.push(l);
  const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(nb)scrollTo(0,document.body.scrollHeight);
  touch();fixLine(l,m).then(()=>translate(l));newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
 
@@ -411,7 +411,7 @@ function micUI(){const on=want;$('#mic').classList.toggle('on',on);$('#micl').te
  $('#micic').innerHTML=on?'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>':'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>';
  clearInterval(tick);if(on){recStart=recStart||Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);stat('듣는 중 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))},1000)}else recStart=0}
 let plain=false,gotResult=false,pend='',everOk=false,active=false,endedAt=0,restarts=0,wake=null,watch=null,lastErr='',local=false;
-function commitPend(){const t=pend.trim();pend='';$('#partial').textContent='';if(t)addLine(t)}
+function commitPend(){const t=pend.trim();pend='';$('#partial').textContent='';if(t)addLine(t,cfg.lang.slice(0,2))}
 async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 async function checkLocal(){local=false;try{if(SR.available){const a=await SR.available({langs:[cfg.lang],processLocally:true});
  if(a==='available')local=true;else if(a==='downloadable'||a==='downloading'){SR.install({langs:[cfg.lang],processLocally:true}).then(ok=>{if(ok){local=true;if(want&&rec){try{rec.stop()}catch(e){}}}}).catch(()=>{})}}}catch(e){}}
@@ -425,13 +425,13 @@ async function tryLocal(){if(localTried)return;localTried=true;
 function showInstall(){const n=$('#note');n.style.display='block';n.textContent='서버 연결이 막혀 있어. 컴퓨터 안에서 듣는 음성 모델을 설치하면 돼 → ';
  const b=document.createElement('button');b.className='pri';b.textContent='음성 모델 설치';b.style.minHeight='32px';b.style.marginInlineStart='6px';n.append(b);
  b.addEventListener('click',async()=>{b.disabled=true;b.textContent='설치 중… (몇 분 걸릴 수 있어)';
-  try{const ok=await SR.install({langs:['ko-KR','en-US'],processLocally:true});if(ok){local=true;note('설치 끝! 이제 컴퓨터 안에서 들어.');if(want)startRec()}else note('설치가 안 됐어. 회사망에서 모델 다운로드가 막혔을 수 있어.')}
+  try{const ok=await SR.install({langs:['ko-KR','en-US','fr-FR'],processLocally:true});if(ok){local=true;note('설치 끝! 이제 컴퓨터 안에서 들어.');if(want)startRec()}else note('설치가 안 됐어. 회사망에서 모델 다운로드가 막혔을 수 있어.')}
   catch(e){note('설치 실패: '+(e.message||e))}})}
 function makeRec(){
  const r=new SR();r.lang=cfg.lang;r.continuous=false;r.interimResults=true;
  if(local){try{r.processLocally=true}catch(e){}}
  r.onstart=()=>{active=true;everOk=true;if(lastErr){lastErr='';}};
- r.onresult=e=>{restarts=0;lastErr='';gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
+ r.onresult=e=>{restarts=0;lastErr='';gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t,cfg.lang.slice(0,2))}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
   if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!everOk){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.');return}
   if(e.error==='no-speech'||e.error==='aborted'||e.error==='phrases-not-supported')return;
@@ -453,7 +453,9 @@ $('#mic').addEventListener('click',()=>{
  if(want){want=false;clearInterval(watch);try{rec.stop()}catch(e){}micUI();keepAwake(false);return}
  note('');warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;gotResult=false;micUI();startRec();watchdog();keepAwake(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want){keepAwake(true);if(!active&&Date.now()-endedAt>1500){try{rec.start()}catch(e){startRec()}}}});
-$('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want)startRec()});
+$('#lang').addEventListener('click',async()=>{const order=['ko-KR','en-US','fr-FR'];cfg.lang=order[(order.indexOf(cfg.lang)+1)%3];saveCfg();renderHead();
+ if(local&&SR.available){try{const a=await SR.available({langs:[cfg.lang],processLocally:true});if(a!=='available'){if(a==='downloadable'||a==='downloading')showInstall();else{local=false}}}catch(e){}}
+ if(want)startRec()});
 
 /* ---------- controls ---------- */
 $('#sum').addEventListener('click',()=>{warm();summarize()});
