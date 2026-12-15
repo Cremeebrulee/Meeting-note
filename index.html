@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>미팅 노트 접속 테스트</title>
+<style>
+body{margin:0;background:#1a0f1f;color:#fff;font:16px/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.w{max-width:720px;margin:0 auto;padding:28px 16px 48px}
+h1{font-weight:300;font-size:36px;line-height:1.1;margin:0 0 6px}
+p.s{color:#bfaecb;margin:0 0 22px}
+button{font:inherit;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#ff8fa3;color:#1a0f1f;font-weight:600;cursor:pointer}
+button.g{background:#231529;color:#fff;border:1px solid #3b2a44}
+ul{list-style:none;padding:0;margin:20px 0}
+li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid #3b2a44}
+li b{font-weight:600}li small{display:block;color:#bfaecb;font-size:14px}
+.i{font-weight:700}.ok{color:#7be0a5}.no{color:#ff8fa3}.wt{color:#8f7aa8}
+#heard{background:#231529;border-radius:12px;padding:12px;min-height:48px;color:#bfaecb;margin:10px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+</style></head><body><div class="w">
+<h1>접속 테스트</h1>
+<p class="s">업무 컴퓨터 엣지에서 테스트 시작 누르고 아무 말이나 해봐. 끝나면 결과 복사해서 보내줘.</p>
+<div class="row"><button id="run">테스트 시작</button><button class="g" id="cp">결과 복사</button></div>
+<ul id="list"></ul>
+<p class="s" style="margin:0">마이크 테스트: 아무 말이나 해봐</p>
+<div id="heard">—</div>
+</div>
+<script>
+{
+const checks=[
+ ['browser','브라우저'],
+ ['mic','마이크 권한'],
+ ['speech','음성 인식 (구글 서버)'],
+ ['tr','내장 번역 (한→영)'],
+ ['lm','내장 AI (정리·할 일용)'],
+ ['sum','내장 요약'],
+ ['supa','Supabase 접속 (웹·앱 연동용)']];
+const R={};
+const list=document.getElementById('list');
+const draw=()=>{list.innerHTML='';checks.forEach(([k,n])=>{const r=R[k]||{s:'wt',m:'대기'};const li=document.createElement('li');
+ const ic=document.createElement('span');ic.className='i '+r.s;ic.textContent=r.s==='ok'?'O':r.s==='no'?'X':'·';
+ const d=document.createElement('div');const b=document.createElement('b');b.textContent=n;const sm=document.createElement('small');sm.textContent=r.m;d.append(b,sm);li.append(ic,d);list.append(li)})};
+const set=(k,s,m)=>{R[k]={s,m};draw()};
+draw();
+async function reach(k,url){set(k,'wt','확인 중…');
+ const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);
+ try{await fetch(url,{mode:'no-cors',cache:'no-store',signal:c.signal});set(k,'ok','열려 있음')}
+ catch(e){set(k,'no','막혀 있음 ('+(e.name==='AbortError'?'시간 초과':'연결 실패')+')')}
+ clearTimeout(t)}
+function speech(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){set('speech','no','이 브라우저엔 없음');return}
+ set('speech','wt','듣는 중… 말해봐');
+ const r=new SR();r.lang='ko-KR';r.interimResults=true;let got=false;
+ r.onresult=e=>{const t=[...e.results].map(x=>x[0].transcript).join('');document.getElementById('heard').textContent=t;if(!got){got=true;set('speech','ok','됨')}};
+ r.onerror=e=>{set('speech','no','안 됨 ('+e.error+(e.error==='network'?' · 구글 음성 서버 막힘':'')+')')};
+ r.onend=()=>{if(!got&&R.speech.s==='wt')set('speech','no','아무 소리도 못 받음 · 다시 눌러봐')};
+ try{r.start()}catch(e){set('speech','no','시작 실패')}
+ setTimeout(()=>{try{r.stop()}catch(e){}},9000)}
+async function translate(){
+ if(!('Translator' in self)){set('tr','no','없음 (꺼져 있거나 미지원)');return}
+ try{
+  const a=await Translator.availability({sourceLanguage:'ko',targetLanguage:'en'});
+  if(a==='unavailable'){set('tr','no','한→영 지원 안 됨');return}
+  set('tr','wt',a==='available'?'번역 중…':'번역 모델 받는 중… (처음 한 번)');
+  const t=await Translator.create({sourceLanguage:'ko',targetLanguage:'en',monitor(m){m.addEventListener('downloadprogress',e=>set('tr','wt','모델 받는 중 '+Math.round(e.loaded*100)+'%'))}});
+  const out=await t.translate('오늘 미팅 고마워요');
+  set('tr','ok','됨 → "'+out+'"');
+ }catch(e){set('tr','no','안 됨 ('+(e.name||'')+' '+(e.message||'')+')')}}
+async function lm(){
+ if(!('LanguageModel' in self)){set('lm','no','없음 (꺼져 있거나 미지원)');return}
+ try{const a=await LanguageModel.availability({expectedInputs:[{type:'text',languages:['en','ko']}],expectedOutputs:[{type:'text',languages:['en']}]}).catch(()=>LanguageModel.availability());
+  if(a==='unavailable'){set('lm','no','이 컴퓨터에선 못 씀');return}
+  set('lm','wt',a==='available'?'답 만드는 중…':'모델 받는 중… (처음 한 번, 몇 분 걸려)');
+  const s=await LanguageModel.create({monitor(m){m.addEventListener('downloadprogress',e=>set('lm','wt','모델 받는 중 '+Math.round(e.loaded*100)+'%'))}});
+  const out=await s.prompt('Reply with exactly: OK');
+  set('lm','ok','됨 → "'+out.trim().slice(0,40)+'"');
+ }catch(e){set('lm','no','안 됨 ('+(e.name||'')+' '+(e.message||'')+')')}}
+async function summ(){
+ if(!('Summarizer' in self)){set('sum','no','없음 (꺼져 있거나 미지원)');return}
+ try{const a=await Summarizer.availability();set('sum',a==='unavailable'?'no':'ok',a==='available'?'됨':a==='unavailable'?'이 컴퓨터에선 못 씀':'있음 (모델 받으면 됨)')}
+ catch(e){set('sum','no','안 됨 ('+(e.message||'')+')')}}
+document.getElementById('run').addEventListener('click',async()=>{
+ const ua=navigator.userAgent;const e=ua.match(/Edg\/(\d+)/),c=ua.match(/Chrome\/(\d+)/);
+ set('browser',e||c?'ok':'no',e?'Edge '+e[1]:c?'Chrome '+c[1]:'기타');
+ translate();
+ lm();
+ summ();
+ speech();
+ reach('supa','https://supabase.com/favicon.ico');
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());set('mic','ok','허용됨')}
+ catch(e){set('mic','no','막힘 ('+e.name+')')}
+});
+document.getElementById('cp').addEventListener('click',()=>{
+ const t=checks.map(([k,n])=>(R[k]?.s==='ok'?'O ':R[k]?.s==='no'?'X ':'- ')+n+': '+(R[k]?.m||'안 함')).join('\n');
+ navigator.clipboard.writeText(t).then(()=>{document.getElementById('cp').textContent='복사됨'}).catch(()=>{document.getElementById('heard').textContent=t})});
+}
+</script>
+</body></html>
