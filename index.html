@@ -387,13 +387,12 @@ async function checkLocal(){local=false;try{if(SR.available){const a=await SR.av
  if(a==='available')local=true;else if(a==='downloadable'||a==='downloading'){SR.install({langs:[cfg.lang],processLocally:true}).then(ok=>{if(ok){local=true;if(want&&rec){try{rec.stop()}catch(e){}}}}).catch(()=>{})}}}catch(e){}}
 function makeRec(){
  const r=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
- if(!plain){try{if(local)r.processLocally=true}catch(e){}
- try{if('SpeechRecognitionPhrase' in window&&gloss().length)r.phrases=gloss().map(p=>new SpeechRecognitionPhrase(p,5))}catch(e){}}
+ if(!plain){try{if(local)r.processLocally=true}catch(e){}}
  r.onstart=()=>{active=true;everOk=true;if(lastErr){lastErr='';}};
  r.onresult=e=>{restarts=0;gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
   if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!everOk){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.');return}
-  if(e.error==='no-speech'||e.error==='aborted')return;
+  if(e.error==='no-speech'||e.error==='aborted'||e.error==='phrases-not-supported')return;
   lastErr=e.error;restarts++;
   if(!plain&&!gotResult){plain=true;local=false;note('기본 모드로 다시 듣는 중… ('+e.error+')');return}
   if(e.error==='network'&&!local)note('음성 인식 서버 연결이 불안정해 (network). 계속 이러면 알려줘.');
