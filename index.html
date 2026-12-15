@@ -21,7 +21,18 @@ svg{flex:none}
 header{border-bottom:1px solid var(--ln);padding:18px 0 16px}
 .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 #title{flex:1;min-width:200px;background:none;border:0;font-size:clamp(28px,5vw,42px);font-weight:300;line-height:1.1;padding:4px 0}
-#past{background:var(--pn);border:1px solid var(--ln);border-radius:999px;min-height:44px;padding:0 12px;max-width:220px}
+.nav{display:grid;gap:8px;margin-top:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:36px;padding:0 14px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#navM button[aria-pressed=true]{background:var(--ro);color:#1a0f1f;border-color:var(--ro)}
+#navL button{border-radius:12px;min-height:48px;display:grid;justify-items:start;gap:0;padding:4px 14px;line-height:1.25;max-width:240px}
+#navL button small{font-size:12px;color:var(--du)}
+#navL button[aria-pressed=true]{border-color:var(--ro);background:var(--pn);color:var(--ink)}
+#navL button[aria-pressed=true] small{color:var(--ro)}
+.nt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+#del.arm{border-color:var(--ro);color:var(--ro)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 #mic{background:var(--ro);color:#1a0f1f;border:0;font-weight:700;min-height:56px;padding:0 22px 0 18px}
 #mic.on{background:#fff}
@@ -37,8 +48,8 @@ header{border-bottom:1px solid var(--ln);padding:18px 0 16px}
 <header><div class="wrap">
 <div class="top">
 <input id="title" aria-label="미팅 제목">
-<select id="past" aria-label="지난 미팅"></select>
 </div>
+<div class="nav"><div class="chips" id="navY" aria-label="연도"></div><div class="chips" id="navM" aria-label="월"></div><div class="chips" id="navL" aria-label="미팅"></div></div>
 <div class="bar">
 <button id="mic" aria-label="녹음"><svg id="micic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span id="micl">녹음 시작</span></button>
 <button id="lang" aria-label="말하는 언어"></button>
@@ -47,6 +58,7 @@ header{border-bottom:1px solid var(--ln);padding:18px 0 16px}
 <button id="sum">지금 정리</button>
 <button id="copy">복사</button>
 <button id="new">새 미팅</button>
+<button id="del">삭제</button>
 <button id="sync" aria-label="연동 설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span id="syncl">연동</span></button>
 </div>
 <p id="note"></p>
@@ -148,8 +160,10 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem(KC))||{})}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem(KC,JSON.stringify(cfg))}catch(e){}};
 if(location.hash.startsWith('#s=')){try{Object.assign(cfg,JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))));saveCfg()}catch(e){}history.replaceState(null,'',location.pathname)}
 let D;
+const nav={y:0,m:0};
 try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!D||!Array.isArray(D.list)||!D.list.length){const m=newM();D={list:[m]};cfg.cur=m.id}
+if(D.deleted)D.list=D.list.filter(m=>!D.deleted[m.id]);if(!D.list.length)D.list.push(newM());
 const M=()=>D.list.find(m=>m.id===cfg.cur)||D.list[0];
 const touch=()=>{M().ts=Date.now();save()};
 function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}schedulePush()}
@@ -166,8 +180,15 @@ function renderNotes(){const m=M();
  $('#todos').innerHTML=m.todos.length?m.todos.map((t,i)=>`<li class="${t.done?'dn':''}"><input type="checkbox" data-td="${i}" ${t.done?'checked':''} aria-label="완료"><span class="ai">${esc(t.task)}${t.ai?'<span class="tag">자동</span>':''}</span><button class="x" data-tx="${i}" aria-label="삭제">×</button></li>`).join(''):'<li class="empty">정리하면 자동으로 뽑아줘. 직접 넣어도 돼</li>';
  $('#summary').innerHTML=m.summary.length?m.summary.map(x=>`<li>${esc(x)}</li>`).join(''):'<li class="empty" style="list-style:none;margin-inline-start:-18px">정리하면 여기 나와</li>'}
 function renderHead(){const m=M();if(document.activeElement!==$('#title'))$('#title').value=m.title;
+ const ym=x=>{const d=new Date(x.created);return [d.getFullYear(),d.getMonth()+1]};
+ const [cy,cm]=ym(m);if(!nav.y){nav.y=cy;nav.m=cm}
  const list=[...D.list].sort((a,b)=>b.created-a.created);
- $('#past').innerHTML=list.map(x=>`<option value="${esc(x.id)}"${x.id===m.id?' selected':''}>${esc(x.title)} · ${new Date(x.created).getMonth()+1}/${new Date(x.created).getDate()}</option>`).join('');
+ const years=[...new Set(list.map(x=>ym(x)[0]))];if(!years.includes(nav.y)){nav.y=cy;nav.m=cm}
+ const months=[...new Set(list.filter(x=>ym(x)[0]===nav.y).map(x=>ym(x)[1]))];if(!months.includes(nav.m))nav.m=months[0];
+ const pr=v=>v?'true':'false';
+ $('#navY').innerHTML=years.map(y=>`<button data-y="${y}" aria-pressed="${pr(y===nav.y)}">${y}년</button>`).join('');
+ $('#navM').innerHTML=months.map(mo=>`<button data-m="${mo}" aria-pressed="${pr(mo===nav.m)}">${mo}월 <span style="opacity:.6">${list.filter(x=>{const [yy,mm]=ym(x);return yy===nav.y&&mm===mo}).length}</span></button>`).join('');
+ $('#navL').innerHTML=list.filter(x=>{const [yy,mm]=ym(x);return yy===nav.y&&mm===nav.m}).map(x=>{const d=new Date(x.created);return `<button data-id="${esc(x.id)}" aria-pressed="${pr(x.id===m.id)}"><span class="nt">${esc(x.title||'제목 없음')}</span><small>${d.getDate()}일 ${hm(x.created)} · ${x.lines.length}줄</small></button>`}).join('');
  $('#lang').textContent=cfg.lang==='ko-KR'?'말하는 언어: 한국어':'말하는 언어: English';
  $('#auto').checked=cfg.auto!==false;
  $('#sync').classList.toggle('on',!!syncOn())}
@@ -243,8 +264,18 @@ $('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko
 $('#sum').addEventListener('click',()=>{warm();summarize()});
 $('#auto').addEventListener('change',e=>{cfg.auto=e.target.checked;saveCfg()});
 $('#title').addEventListener('input',e=>{M().title=e.target.value;touch();renderHead()});
-$('#past').addEventListener('change',e=>{cfg.cur=e.target.value;saveCfg();newSince=0;renderAll()});
-$('#new').addEventListener('click',()=>{if(want){want=false;try{rec.stop()}catch(e){}micUI()}const m=newM();D.list.push(m);cfg.cur=m.id;saveCfg();save();newSince=0;renderAll();stat('새 미팅')});
+$('#navY').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;nav.y=+b.dataset.y;nav.m=0;renderHead()});
+$('#navM').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;nav.m=+b.dataset.m;renderHead()});
+$('#navL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(want){want=false;try{rec.stop()}catch(err){}micUI()}cfg.cur=b.dataset.id;saveCfg();newSince=0;renderAll()});
+let delArm=null;
+$('#del').addEventListener('click',e=>{const b=$('#del');
+ if(!delArm){b.textContent='정말 삭제?';b.classList.add('arm');delArm=setTimeout(()=>{delArm=null;b.textContent='삭제';b.classList.remove('arm')},3000);return}
+ clearTimeout(delArm);delArm=null;b.textContent='삭제';b.classList.remove('arm');
+ if(want){want=false;try{rec.stop()}catch(err){}micUI()}
+ const id=M().id;D.deleted=D.deleted||{};D.deleted[id]=Date.now();D.list=D.list.filter(x=>x.id!==id);
+ if(!D.list.length)D.list.push(newM());
+ cfg.cur=[...D.list].sort((a,b)=>b.created-a.created)[0].id;saveCfg();nav.y=nav.m=0;save();newSince=0;renderAll();stat('삭제했어')});
+$('#new').addEventListener('click',()=>{if(want){want=false;try{rec.stop()}catch(e){}micUI()}const m=newM();D.list.push(m);cfg.cur=m.id;saveCfg();nav.y=nav.m=0;save();newSince=0;renderAll();stat('새 미팅')});
 function exportText(){const m=M();const L=[m.title,''];const sec=(h,a)=>{if(a.length){L.push('■ '+h);a.forEach(x=>L.push('- '+x));L.push('')}};
  sec('요약',m.summary);sec('할 일',m.todos.map(t=>(t.done?'[x] ':'[ ] ')+t.task));sec('아젠다',m.agenda.map(a=>a.item+' ('+(LAB[a.status]||'남음')+')'));
  if(m.lines.length){L.push('■ 전체 기록');m.lines.forEach(l=>{L.push(`[${hm(l.t)}] ${l.o}`);if(l.tr)L.push('    → '+l.tr)})}return L.join('\n')}
@@ -278,10 +309,11 @@ async function pull(){if(!syncOn()||document.hidden)return;
  try{const r=await fetch(base()+'/rest/v1/meetings?id=eq.'+encodeURIComponent(cfg.room)+'&select=data',{headers:H()});if(!r.ok)throw new Error(r.status);
   const a=await r.json();const rd=a[0]&&a[0].data;$('#syncl').textContent='연동됨';
   if(!rd||!Array.isArray(rd.list)){push();return}
-  const map=new Map(D.list.map(m=>[m.id,m]));let changed=false,need=false;const rmap=new Map();
-  for(const x of rd.list){if(!x||!x.id)continue;rmap.set(x.id,x);const l=map.get(x.id);if(!l||x.ts>l.ts){map.set(x.id,x);changed=true}}
+  const del={...(rd.deleted||{}),...(D.deleted||{})};const need0=Object.keys(D.deleted||{}).some(k=>!(rd.deleted||{})[k]);const nd=Object.keys(rd.deleted||{}).some(k=>D.list.some(m=>m.id===k));D.deleted=del;
+  const map=new Map(D.list.filter(m=>!del[m.id]).map(m=>[m.id,m]));let changed=nd,need=need0;const rmap=new Map();
+  for(const x of rd.list){if(!x||!x.id||del[x.id])continue;rmap.set(x.id,x);const l=map.get(x.id);if(!l||x.ts>l.ts){map.set(x.id,x);changed=true}}
   for(const m of map.values()){const x=rmap.get(m.id);if(!x||m.ts>x.ts)need=true}
-  if(changed){const curLines=M().lines.length;D.list=[...map.values()];try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}
+  if(changed){const curLines=M().lines.length;D.list=[...map.values()];if(!D.list.length)D.list.push(newM());if(!D.list.some(x=>x.id===cfg.cur)){cfg.cur=[...D.list].sort((a,b)=>b.created-a.created)[0].id;saveCfg();nav.y=nav.m=0}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}
    if(M().lines.length!==curLines||document.activeElement?.tagName!=='INPUT')renderAll();else{renderHead();renderNotes()}}
   if(need)schedulePush()}
  catch(e){$('#syncl').textContent='연동 오류'}}
