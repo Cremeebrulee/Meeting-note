@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v19</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v20</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -96,6 +96,8 @@ body[data-app=tr] #recbar{display:none}
 @keyframes p{50%{opacity:.35}}
 #lang{font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--ln)}
 #stat{color:var(--mu);font-size:13px;margin-inline-end:auto}
+#aiState{font-size:12px;border-radius:999px;padding:2px 8px;background:#fff;border:1px solid var(--ln);color:var(--fa)}
+#aiState.on{color:var(--g);border-color:var(--gl);background:var(--gl)}
 .tog{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);min-height:40px;cursor:pointer}
 .tog input{width:18px;height:18px;accent-color:var(--g)}
 #note{display:none;margin:8px 0 0;padding:10px 14px;border-radius:10px;background:var(--gl);color:var(--gh);font-size:14px}
@@ -123,7 +125,7 @@ body[data-app=tr] #recbar{display:none}
 <div class="bar">
 <button id="mic" aria-label="녹음"><svg id="micic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span id="micl">녹음 시작</span></button>
 <button id="lang" aria-label="인식 언어"></button>
-<span id="stat">대기 중</span>
+<span id="aiState" title="AI 보정 상태"></span><span id="stat">대기 중</span>
 <label class="tog"><input type="checkbox" id="auto" checked>자동 정리</label>
 <button id="sum" class="sec">지금 정리</button>
 </div>
@@ -245,8 +247,8 @@ h2 .tag{color:var(--fa);background:none;padding:0;margin:0}
 </div></div>
 <div class="modal" id="glossm"><div>
 <h3>단어장</h3>
-<p class="small">자주 나오는 이름·브랜드·용어를 한 줄에 하나씩 넣어줘. 잘못 알아들은 단어를 이걸 보고 고쳐줘.</p>
-<textarea id="glosst" style="height:30vh;font:15px/1.6 inherit" placeholder="닥터지&#10;블랙 스네일&#10;키비주얼&#10;Dr.G"></textarea>
+<p class="small">한 줄에 하나씩. 그냥 단어만 쓰면 비슷하게 들린 말을 그 단어로 바꿔줘. 자주 틀리는 말이 있으면 <b>틀린 말 =&gt; 맞는 말</b>로 쓰면 무조건 바꿔줘 (쉼표로 여러 개 가능).</p>
+<textarea id="glosst" style="height:30vh;font:15px/1.6 inherit" placeholder="닥터지&#10;블랙 스네일&#10;키비주얼&#10;닥터 쥐, 닥터g =&gt; 닥터지&#10;블랙스 내일 =&gt; 블랙 스네일"></textarea>
 <div class="row"><button class="pri" id="glosss">저장</button><button id="glossx">닫기</button></div>
 </div></div>
 <div class="modal" id="copym"><div><p class="small">자동 복사가 막혀서 여기서 전체 선택 후 복사해줘</p><textarea id="copyt" readonly></textarea><button class="sec" id="copyx">닫기</button></div></div>
@@ -325,7 +327,21 @@ async function translate(l){
 /* ---------- lines ---------- */
 let newSince=0;
 function nearBottom(){return innerHeight+scrollY>=document.body.scrollHeight-160}
-const gloss=()=>String(cfg.gloss||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const glossRaw=()=>String(cfg.gloss||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const gloss=()=>glossRaw().map(x=>x.split(/=>|→/).pop().trim()).filter(Boolean);
+const jamo=t=>{let o='';for(const ch of t.toLowerCase()){const c=ch.charCodeAt(0);if(c>=0xAC00&&c<=0xD7A3){const i=c-0xAC00;o+=String.fromCharCode(0x1100+Math.floor(i/588),0x1161+Math.floor(i%588/28))+(i%28?String.fromCharCode(0x11A7+i%28):'')}else if(/[\p{L}\p{N}]/u.test(ch))o+=ch}return o};
+const lev=(a,b)=>{const d=Array(b.length+1).fill(0).map((_,i)=>i);for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]};
+function glossFix(text){let t=text;const rows=glossRaw();
+ for(const r of rows){const p=r.split(/=>|→/);if(p.length<2)continue;const to=p.pop().trim();for(const f of p.join(',').split(',').map(x=>x.trim()).filter(Boolean)){t=t.split(f).join(to)}}
+ const terms=gloss().map(g=>({g,n:jamo(g)})).filter(x=>x.n.length>=3).sort((a,b)=>b.n.length-a.n.length);
+ if(!terms.length)return t;
+ let w=t.split(/\s+/).filter(Boolean);
+ for(const{g,n}of terms){for(let k=Math.min(4,w.length);k>=1;k--){for(let i=0;i+k<=w.length;i++){
+  const seg=w.slice(i,i+k).join(' ');const m=seg.match(/^(.*?)([.,!?…"'”’)\]]*)$/);const core=m[1],tail=m[2];
+  const cj=jamo(core);if(!cj||core===g)continue;if(cj===n){w.splice(i,k,g+tail);continue}
+  const ratio=cj.length/n.length;if(ratio<.7||ratio>1.4)continue;
+  const sim=1-lev(cj,n)/Math.max(cj.length,n.length);if(sim>=(n.length<6?.84:.74)){w.splice(i,k,g+tail);}}}}
+ return w.join(' ')}
 const meetCtx=m=>`회의 제목: ${m.title||'(없음)'}\n아젠다: ${m.agenda.map(a=>a.item).join(', ')||'(없음)'}\n용어집: ${gloss().join(', ')||'(없음)'}`;
 async function fixLine(l,m){
  if(!hasLM||!lmReady)return;
@@ -343,7 +359,7 @@ ${l.o}`),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),8000))]);
   if(se.destroy&&se!==LM)se.destroy();
   const t=String(out).trim().split('\n')[0].replace(/^["'“]|["'”]$/g,'').trim();
   if(t==='[KO]'){l.wrongLang=true;return}
-  if(t&&t!==l.o&&t.length<l.o.length*2.2+10){l.raw=l.raw||l.o;l.o=t;markFixed(l)}
+  if(t&&t!==l.o&&t.length<l.o.length*2.2+10){l.raw=l.raw||l.o;l.o=glossFix(t);markFixed(l)}
  }catch(e){}}
 function markFixed(l){const el=document.getElementById('o_'+l.id);if(!el)return;el.textContent=l.o;if(l.raw){el.title='원래 들린 말: '+l.raw;el.classList.add('fx')}}
 let batchBusy=false,sinceBatch=0;
@@ -357,20 +373,21 @@ ${seg.map((x,i)=>(i+1)+'. '+x.o).join('\n')}`,{responseConstraint:{type:'object'
   if(se.destroy&&se!==LM)se.destroy();
   const v=JSON.parse(String(out).replace(/^[^{]*/,'').replace(/[^}]*$/,''));
   if(Array.isArray(v.lines)&&v.lines.length===seg.length){seg.forEach((x,i)=>{const t=String(v.lines[i]||'').replace(/^\d+\.\s*/,'').trim();
-   if(t&&t!==x.o&&t.length<x.o.length*2+12&&(isKo(t)===isKo(x.o))){x.raw=x.raw||x.o;x.o=t;markFixed(x);translate(x)}});touch()}
+   if(t&&t!==x.o&&t.length<x.o.length*2+12&&(isKo(t)===isKo(x.o))){x.raw=x.raw||x.o;x.o=glossFix(t);markFixed(x);translate(x)}});touch()}
  }catch(e){}
  batchBusy=false}
 function autoLang(l){if(cfg.lang!=='auto'||!want)return;
  if(l.lang==='ko'&&!isKo(l.o)&&/[a-z]{2,}/i.test(l.o))switchRec('en-US');
  else if(l.lang==='en'&&(l.wrongLang||(l.conf!=null&&l.conf>0&&l.conf<0.35)))switchRec('ko-KR')}
 function switchRec(lang){if(recLang===lang)return;recLang=lang;renderHead();stat(lang==='en-US'?'영어 감지 → 영어로 듣는 중':'한국어 감지 → 한국어로 듣는 중');startRec()}
-function addLine(text,lang,conf){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};if(lang)l.lang=lang;if(conf!=null)l.conf=conf;m.lines.push(l);
- const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(nb)scrollTo(0,document.body.scrollHeight);
+function addLine(text,lang,conf){const m=M();const fixed=glossFix(text);const l={id:uid(),t:Date.now(),o:fixed,tr:''};if(fixed!==text)l.raw=text;if(lang)l.lang=lang;if(conf!=null)l.conf=conf;m.lines.push(l);
+ const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(l.raw)markFixed(l);if(nb)scrollTo(0,document.body.scrollHeight);
  touch();fixLine(l,m).then(()=>{autoLang(l);translate(l);if(++sinceBatch>=4){sinceBatch=0;batchFix(m)}});newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
 
 /* ---------- built-in AI (Prompt API) ---------- */
 const hasLM='LanguageModel' in self;
 let LM=null,lmReady=false;
+const aiUI=()=>{const e=document.getElementById('aiState');if(!e)return;e.className=lmReady?'on':'';e.textContent=lmReady?'AI 보정 켜짐':hasLM?'AI 준비 중':'AI 보정 없음 · 단어장만'};setInterval(aiUI,2000);
 if(hasLM)LanguageModel.availability().then(a=>{lmReady=a==='available'}).catch(()=>{});
 function getLM(){if(!LM){const mon={monitor(mo){mo.addEventListener('downloadprogress',e=>{if(e.loaded<1)stat('AI 모델 받는 중 '+Math.round(e.loaded*100)+'%')})}};
  LM=LanguageModel.create({expectedInputs:[{type:'text',languages:['en','ko']}],expectedOutputs:[{type:'text',languages:['en','ko']}],...mon})
