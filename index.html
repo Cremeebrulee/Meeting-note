@@ -267,7 +267,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 /* ---------- sync (Supabase REST) ---------- */
 function syncOn(){return cfg.url&&cfg.key&&cfg.room}
 const base=()=>cfg.url.trim().replace(/\/+$/,'');
-const H=()=>({apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'});
+const H=()=>{const h={apikey:cfg.key,'Content-Type':'application/json'};if(/^eyJ/.test(cfg.key))h.Authorization='Bearer '+cfg.key;return h};
 let pushT=null,remoteTs={};
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(push,800)}
 async function push(){if(!syncOn())return;
