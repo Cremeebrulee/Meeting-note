@@ -2,94 +2,127 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>미팅 노트</title>
 <meta http-equiv="origin-trial" content="A3wSb20PKgs4Ky3xW6YeW5bQtNzxhIC6PDi76O9uq9r+cjSOBOI9GScEuYMPC8Q+LAP+QJ17ri6UvEjMUzXbSikAAABbeyJvcmlnaW4iOiJodHRwczovL2NyZW1lZWJydWxlZS5naXRodWIuaW86NDQzIiwiZmVhdHVyZSI6IkFJUHJvbXB0QVBJIiwiZXhwaXJ5IjoxODA1MDg1NzgxfQ==">
-<meta name="theme-color" content="#1a0f1f">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="미팅 노트">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{color-scheme:dark;--bg:#1a0f1f;--pn:#231529;--ln:#3b2a44;--ink:#fff;--mu:#bfaecb;--ro:#ff8fa3;--du:#8f7aa8}
+:root{color-scheme:light;--bg:#fff;--sf:#f5f8f6;--ln:#e3e9e5;--ink:#16201a;--mu:#66736b;--fa:#9aa59f;--g:#13804c;--gh:#0e6a3e;--gl:#e7f4ec;--red:#c8423b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--ln);background:var(--pn);border-radius:999px;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:8px}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ro);outline-offset:2px}
+button{cursor:pointer;border:0;background:none;border-radius:10px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-weight:500;color:var(--mu);transition:background .15s,color .15s}
+button:hover{background:var(--sf);color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--g);outline-offset:2px}
 svg{flex:none}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.pri{background:var(--g);color:#fff;font-weight:600}.pri:hover{background:var(--gh);color:#fff}
+.sec{border:1px solid var(--ln);color:var(--ink);background:#fff}.sec:hover{border-color:var(--g);color:var(--g);background:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{border-bottom:1px solid var(--ln);padding:18px 0 16px}
-.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#title{flex:1;min-width:200px;background:none;border:0;font-size:clamp(28px,5vw,42px);font-weight:300;line-height:1.1;padding:4px 0}
-.nav{display:grid;gap:8px;margin-top:14px}
-.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;min-height:36px;padding:0 14px;font-size:14px}
-.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#navM button[aria-pressed=true]{background:var(--ro);color:#1a0f1f;border-color:var(--ro)}
-#navL button{border-radius:12px;min-height:48px;display:grid;justify-items:start;gap:0;padding:4px 14px;line-height:1.25;max-width:240px}
-#navL button small{font-size:12px;color:var(--du)}
-#navL button[aria-pressed=true]{border-color:var(--ro);background:var(--pn);color:var(--ink)}
-#navL button[aria-pressed=true] small{color:var(--ro)}
-.nt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
-#del.arm{border-color:var(--ro);color:var(--ro)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
-#mic{background:var(--ro);color:#1a0f1f;border:0;font-weight:700;min-height:56px;padding:0 22px 0 18px}
-#mic.on{background:#fff}
-#mic.on svg{animation:p 1s infinite}
-@keyframes p{50%{opacity:.3}}
-#stat{color:var(--mu);font-size:14px;margin-inline-end:auto}
-.tog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mu);min-height:44px}
-.tog input{width:20px;height:20px;accent-color:var(--ro)}
-#note{display:none;margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--pn);color:var(--mu);font-size:14px}
-#sync.on{border-color:var(--ro);color:var(--ro)}
-.apptabs{display:flex;gap:4px;padding:10px 16px 0;max-width:1240px;margin:0 auto}
-.apptabs button{border:0;background:none;border-radius:0;border-bottom:2px solid transparent;font-weight:600;color:var(--du);padding:0 14px}
-.apptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ro)}
-body[data-app=tr] header,body[data-app=tr] #meetMain{display:none}
+/* app tabs */
+.appbar{border-bottom:1px solid var(--ln);position:sticky;top:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);z-index:5}
+.appbar .wrap{display:flex;align-items:center;gap:18px;min-height:56px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--ink);margin-inline-end:8px}
+.brand i{width:26px;height:26px;border-radius:8px;background:var(--g);display:grid;place-items:center;color:#fff}
+.apptabs{display:flex;gap:2px;align-self:stretch}
+.apptabs button{border-radius:0;min-height:56px;padding:0 10px;border-bottom:2px solid transparent;font-weight:600;color:var(--fa)}
+.apptabs button:hover{background:none;color:var(--ink)}
+.apptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--g)}
+body[data-app=tr] #meetHead,body[data-app=tr] #meetMain{display:none}
 body[data-app=meet] #trApp{display:none}
 </style></head><body>
-<nav class="apptabs"><button data-app="meet" aria-selected="true">미팅 노트</button><button data-app="tr" aria-selected="false">번역</button></nav>
 
-<header><div class="wrap">
-<div class="top">
-<input id="title" aria-label="미팅 제목">
+<div class="appbar"><div class="wrap">
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span>
+<nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
+</div></div>
+
+<style>
+#meetHead{padding:20px 0 0}
+.nav{display:grid;gap:10px}
+.chips{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+#navY button{min-height:24px;padding:0 6px;font-size:12px;color:var(--fa);border-radius:6px}
+#navY button[aria-pressed=true]{color:var(--g);font-weight:700}
+#navM{gap:6px}
+#navM button{flex:none;min-height:34px;padding:0 14px;border-radius:999px;font-size:14px;border:1px solid var(--ln);color:var(--mu)}
+#navM button[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+#navM button[aria-pressed=true] span{color:#fff}
+#navL{gap:8px;padding:2px 0 4px}
+#navL button{flex:none;display:grid;justify-items:start;gap:2px;min-height:54px;padding:8px 14px;border:1px solid var(--ln);border-radius:12px;background:#fff;line-height:1.25;max-width:230px;text-align:start}
+#navL button small{font-size:12px;color:var(--fa);font-weight:400}
+#navL button[aria-pressed=true]{border-color:var(--g);background:var(--gl);color:var(--ink)}
+#navL button[aria-pressed=true] small{color:var(--g)}
+.nt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;color:var(--ink)}
+.titlerow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:22px}
+#title{flex:1;min-width:220px;background:none;border:0;font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em;line-height:1.15;padding:2px 0;border-radius:6px}
+.tools{display:flex;gap:2px;flex-wrap:wrap}
+.tools button{font-size:14px}
+#del:hover,#del.arm{color:var(--red);background:#fbeeed}
+#sync.on{color:var(--g)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;padding:12px;border:1px solid var(--ln);border-radius:16px;background:var(--sf)}
+#mic{background:var(--g);color:#fff;font-weight:700;min-height:48px;padding:0 20px 0 16px;border-radius:12px;font-size:15px}
+#mic:hover{background:var(--gh)}
+#mic.on{background:var(--red)}
+#mic.on svg{animation:p 1s infinite}
+@keyframes p{50%{opacity:.35}}
+#lang{font-size:14px;color:var(--ink);background:#fff;border:1px solid var(--ln)}
+#stat{color:var(--mu);font-size:13px;margin-inline-end:auto}
+.tog{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);min-height:40px;cursor:pointer}
+.tog input{width:18px;height:18px;accent-color:var(--g)}
+#note{display:none;margin:12px 0 0;padding:10px 14px;border-radius:10px;background:var(--gl);color:var(--gh);font-size:14px}
+</style>
+<header id="meetHead"><div class="wrap">
+<div class="nav">
+<div class="chips" id="navY" aria-label="연도"></div>
+<div class="chips" id="navM" aria-label="월"></div>
+<div class="chips" id="navL" aria-label="미팅"></div>
 </div>
-<div class="nav"><div class="chips" id="navY" aria-label="연도"></div><div class="chips" id="navM" aria-label="월"></div><div class="chips" id="navL" aria-label="미팅"></div></div>
+<div class="titlerow">
+<input id="title" aria-label="미팅 제목">
+<div class="tools">
+<button id="copy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>복사</button>
+<button id="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>새 미팅</button>
+<button id="sync" aria-label="연동 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span id="syncl">연동</span></button>
+<button id="del">삭제</button>
+</div>
+</div>
 <div class="bar">
-<button id="mic" aria-label="녹음"><svg id="micic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span id="micl">녹음 시작</span></button>
-<button id="lang" aria-label="말하는 언어"></button>
+<button id="mic" aria-label="녹음"><svg id="micic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span id="micl">녹음 시작</span></button>
+<button id="lang" aria-label="인식 언어"></button>
 <span id="stat">대기 중</span>
 <label class="tog"><input type="checkbox" id="auto" checked>자동 정리</label>
-<button id="sum">지금 정리</button>
-<button id="copy">복사</button>
-<button id="new">새 미팅</button>
-<button id="del">삭제</button>
-<button id="sync" aria-label="연동 설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span id="syncl">연동</span></button>
+<button id="sum" class="sec">지금 정리</button>
 </div>
 <p id="note"></p>
 </div></header>
 
 <style>
-.tabs{display:none;gap:8px;padding:12px 0}
-.tabs button{flex:1;justify-content:center}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;padding-top:20px;padding-bottom:48px}
-@media(max-width:899px){.tabs{display:flex}main{grid-template-columns:minmax(0,1fr);padding-top:4px}body[data-tab=live] #notes,body[data-tab=notes] #live{display:none}}
-h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
+.tabs{display:none;gap:4px;margin-top:16px;padding:4px;background:var(--sf);border-radius:12px}
+.tabs button{flex:1;justify-content:center;min-height:38px}
+.tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;padding-top:24px;padding-bottom:56px}
+@media(max-width:899px){.tabs{display:flex}main{grid-template-columns:minmax(0,1fr);padding-top:12px}body[data-tab=live] #notes,body[data-tab=notes] #live{display:none}}
+h2{font-size:13px;font-weight:600;color:var(--mu);margin:0 0 8px;display:flex;align-items:center;gap:8px}
 #lines{list-style:none;margin:0;padding:0}
-#lines li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}
-#lines time{color:var(--du);font-size:13px;padding-top:3px;grid-row:span 2}
+#lines li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;padding:14px 0;border-bottom:1px solid var(--ln)}
+#lines time{color:var(--fa);font-size:12px;padding-top:4px;grid-row:span 2;font-variant-numeric:tabular-nums}
 #lines p{margin:0}
-.o{font-size:17px}
-.tr{color:var(--ro);margin-top:2px!important}
-.tr.wait{color:var(--du)}
-.tr.err{cursor:pointer;text-decoration:underline}
-#partial{color:var(--mu);font-style:italic;min-height:1.5em;margin:12px 0 0 56px}
+.o{font-size:16px;color:var(--ink)}
+.tr{color:var(--g);margin-top:3px!important;font-size:15px}
+.tr.wait{color:var(--fa)}
+.tr.err{cursor:pointer;text-decoration:underline;color:var(--red)}
+#partial{color:var(--fa);font-style:italic;min-height:1.5em;margin:12px 0 0 56px}
 .add{display:flex;gap:8px;margin-top:14px}
-.add textarea,.add input{flex:1;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:16px;resize:vertical;min-height:44px}
-.empty{color:var(--du);font-size:14px}
+.add textarea,.add input{flex:1;background:#fff;border:1px solid var(--ln);border-radius:10px;padding:9px 12px;font-size:16px;resize:vertical;min-height:42px}
+.add textarea:focus,.add input:focus{border-color:var(--g);outline:none}
+.add button{border:1px solid var(--ln);color:var(--ink);background:#fff}
+.empty{color:var(--fa);font-size:14px}
 </style>
 <div class="wrap" id="meetMain">
 <div class="tabs"><button data-t="live" aria-selected="true">실시간</button><button data-t="notes" aria-selected="false">정리</button></div>
@@ -102,22 +135,24 @@ h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
 </section>
 
 <style>
-#notes{display:grid;gap:20px;align-content:start}
-.card{background:var(--pn);border-radius:16px;padding:18px}
+#notes{display:grid;gap:14px;align-content:start}
+.card{border:1px solid var(--ln);border-radius:16px;padding:16px 18px;background:#fff}
 .card ul{margin:0;padding-inline-start:18px}
-.card li{margin:4px 0}
+.card li{margin:5px 0}
+#summary li::marker{color:var(--g)}
 #agenda,#todos{list-style:none;padding:0!important}
-#agenda li,#todos li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--ln);margin:0}
+#agenda li,#todos li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln);margin:0}
 #agenda li:last-child,#todos li:last-child{border:0}
 .ai{flex:1;overflow-wrap:anywhere}
-.chip{font-size:12px;border-radius:999px;padding:0 10px;min-height:28px;white-space:nowrap;color:var(--mu)}
-.chip.now{background:var(--ro);color:#1a0f1f;border-color:var(--ro)}
-.chip.done{color:var(--du);text-decoration:line-through}
-.x{min-height:28px;padding:0 8px;border:0;background:none;color:var(--du)}
-#todos input{width:20px;height:20px;margin-top:3px;accent-color:var(--ro)}
-#todos li.dn .ai{opacity:.5;text-decoration:line-through}
-.card .add input{background:var(--bg)}
-.tag{font-size:11px;color:var(--du);margin-inline-start:6px}
+.chip{font-size:12px;border-radius:999px;padding:0 10px;min-height:26px;white-space:nowrap;border:1px solid var(--ln);color:var(--mu);background:#fff}
+.chip.now{background:var(--g);color:#fff;border-color:var(--g)}
+.chip.done{background:var(--gl);color:var(--g);border-color:var(--gl)}
+.x{min-height:28px;padding:0 6px;color:var(--fa)}
+.x:hover{color:var(--red);background:none}
+#todos input{width:18px;height:18px;accent-color:var(--g);flex:none}
+#todos li.dn .ai{color:var(--fa);text-decoration:line-through}
+.tag{font-size:11px;font-weight:500;color:var(--g);background:var(--gl);border-radius:4px;padding:1px 5px;margin-inline-start:6px}
+h2 .tag{color:var(--fa);background:none;padding:0;margin:0}
 </style>
 <section id="notes">
 <div class="card"><h2>할 일</h2><ul id="todos"></ul><form class="add" id="todof"><input id="todot" placeholder="할 일 추가"><button>추가</button></form></div>
@@ -128,22 +163,24 @@ h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
 </div>
 
 <style>
-#trApp{padding-top:20px;padding-bottom:48px}
-#trApp h1{font-weight:300;font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 6px}
-.trbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
-.seg{display:flex;gap:4px;background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:3px}
-.seg button{border:0;min-height:38px;background:none}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-#trDir{color:var(--mu);font-size:14px;margin-inline-end:auto}
-.trgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+#trApp{padding-top:28px;padding-bottom:56px}
+#trApp h1{font-size:clamp(26px,4.2vw,36px);font-weight:700;letter-spacing:-.02em;line-height:1.15;margin:0 0 4px}
+.lead{color:var(--mu);margin:0;font-size:14px}
+.trbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 12px}
+.seg{display:flex;gap:2px;background:var(--sf);border-radius:10px;padding:3px}
+.seg button{min-height:34px;font-size:14px;border-radius:8px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+#trDir{color:var(--mu);font-size:13px;margin-inline-end:auto}
+.trgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 @media(max-width:760px){.trgrid{grid-template-columns:minmax(0,1fr)}}
-.trgrid textarea{width:100%;min-height:42vh;background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:16px;font-size:17px;line-height:1.6;resize:vertical}
-#trOut{border-color:var(--ro)}
-.trfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.trgrid textarea{width:100%;min-height:42vh;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:16px;font-size:16px;line-height:1.65;resize:vertical}
+.trgrid textarea:focus{border-color:var(--g);outline:none}
+#trOut{background:var(--sf);border-color:var(--sf)}
+.trfoot{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
 </style>
 <section class="wrap" id="trApp">
 <h1>번역</h1>
-<p class="small" style="color:var(--mu)">치는 대로 바로 번역되고, 잠깐 멈추면 AI가 업무 말투로 자연스럽게 다듬어 · 컴퓨터 안에서만 처리돼</p>
+<p class="lead">치는 대로 번역되고, 잠깐 멈추면 AI가 업무 말투로 다듬어줘 · 컴퓨터 안에서만 처리돼</p>
 <div class="trbar">
 <div class="seg" id="trMode"><button data-mode="auto" aria-pressed="true">자동</button><button data-mode="ko" aria-pressed="false">한 → 영</button><button data-mode="en" aria-pressed="false">영 → 한</button></div>
 <div class="seg" id="trTone"><button data-tone="mail" aria-pressed="true">메일</button><button data-tone="chat" aria-pressed="false">팀즈</button></div>
@@ -156,26 +193,25 @@ h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
 </section>
 
 <style>
-.modal{display:none;position:fixed;inset:0;background:#000b;padding:16px;z-index:9;overflow:auto}
-.modal>div{max-width:560px;margin:6vh auto;background:var(--pn);border-radius:16px;padding:20px;display:grid;gap:12px}
-.modal h3{margin:0;font-size:20px;font-weight:600}
-.modal label{display:grid;gap:4px;font-size:14px;color:var(--mu)}
-.modal input,.modal textarea{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;font-size:16px;width:100%}
+.modal{display:none;position:fixed;inset:0;background:rgba(20,30,24,.4);padding:16px;z-index:9;overflow:auto}
+.modal>div{max-width:520px;margin:8vh auto;background:#fff;border-radius:18px;padding:22px;display:grid;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.15)}
+.modal h3{margin:0;font-size:18px;font-weight:700}
+.modal label{display:grid;gap:4px;font-size:13px;color:var(--mu)}
+.modal input,.modal textarea{background:#fff;border:1px solid var(--ln);border-radius:10px;padding:10px;font-size:16px;width:100%}
 .modal textarea{font:13px/1.4 ui-monospace,monospace;height:40vh}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.pri{background:var(--ro);color:#1a0f1f;border:0;font-weight:700}
-.small{font-size:13px;color:var(--du);margin:0}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.small{font-size:13px;color:var(--mu);margin:0}
 </style>
 <div class="modal" id="syncm"><div>
 <h3>웹·앱 연동</h3>
-<p class="small">Supabase 정보를 넣으면 업무 컴퓨터랑 폰이 같은 기록을 봐. 한 기기에서 넣고 "연결 링크 복사"로 다른 기기에 열면 끝.</p>
+<p class="small">Supabase 정보를 넣으면 업무 컴퓨터랑 폰이 같은 기록을 봐. 한 기기에서 넣고 "연결 링크 복사"로 다른 기기에서 열면 끝.</p>
 <label>Project URL<input id="surl" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
-<label>anon public key<input id="skey" autocomplete="off"></label>
+<label>anon / publishable key<input id="skey" autocomplete="off"></label>
 <label>방 코드 (아무도 모르게)<input id="sroom" autocomplete="off"></label>
-<div class="row"><button class="pri" id="ssave">저장</button><button id="slink">연결 링크 복사</button><button id="ssql">SQL 복사</button><button id="soff">연동 끄기</button><button id="sx">닫기</button></div>
+<div class="row"><button class="pri" id="ssave">저장</button><button class="sec" id="slink">연결 링크 복사</button><button id="ssql">SQL 복사</button><button id="soff">연동 끄기</button><button id="sx">닫기</button></div>
 <p class="small" id="smsg"></p>
 </div></div>
-<div class="modal" id="copym"><div><p class="small">자동 복사가 막혀서 여기서 전체 선택 후 복사해줘</p><textarea id="copyt" readonly></textarea><button id="copyx">닫기</button></div></div>
+<div class="modal" id="copym"><div><p class="small">자동 복사가 막혀서 여기서 전체 선택 후 복사해줘</p><textarea id="copyt" readonly></textarea><button class="sec" id="copyx">닫기</button></div></div>
 
 <script>
 {
@@ -221,10 +257,10 @@ function renderHead(){const m=M();if(document.activeElement!==$('#title'))$('#ti
  const years=[...new Set(list.map(x=>ym(x)[0]))];if(!years.includes(nav.y)){nav.y=cy;nav.m=cm}
  const months=[...new Set(list.filter(x=>ym(x)[0]===nav.y).map(x=>ym(x)[1]))];if(!months.includes(nav.m))nav.m=months[0];
  const pr=v=>v?'true':'false';
- $('#navY').innerHTML=years.map(y=>`<button data-y="${y}" aria-pressed="${pr(y===nav.y)}">${y}년</button>`).join('');
- $('#navM').innerHTML=months.map(mo=>`<button data-m="${mo}" aria-pressed="${pr(mo===nav.m)}">${mo}월 <span style="opacity:.6">${list.filter(x=>{const [yy,mm]=ym(x);return yy===nav.y&&mm===mo}).length}</span></button>`).join('');
+ $('#navY').innerHTML=years.map(y=>`<button data-y="${y}" aria-pressed="${pr(y===nav.y)}">${y}</button>`).join('');
+ $('#navM').innerHTML=months.map(mo=>`<button data-m="${mo}" aria-pressed="${pr(mo===nav.m)}">${mo}월 <span style="opacity:.55;margin-inline-start:2px">${list.filter(x=>{const [yy,mm]=ym(x);return yy===nav.y&&mm===mo}).length}</span></button>`).join('');
  $('#navL').innerHTML=list.filter(x=>{const [yy,mm]=ym(x);return yy===nav.y&&mm===nav.m}).map(x=>{const d=new Date(x.created);return `<button data-id="${esc(x.id)}" aria-pressed="${pr(x.id===m.id)}"><span class="nt">${esc(x.title||'제목 없음')}</span><small>${d.getDate()}일 ${hm(x.created)} · ${x.lines.length}줄</small></button>`}).join('');
- $('#lang').textContent=cfg.lang==='ko-KR'?'말하는 언어: 한국어':'말하는 언어: English';
+ $('#lang').textContent=cfg.lang==='ko-KR'?'한국어로 듣기':'English로 듣기';
  $('#auto').checked=cfg.auto!==false;
  $('#sync').classList.toggle('on',!!syncOn())}
 function renderAll(){renderHead();renderLines();renderNotes()}
