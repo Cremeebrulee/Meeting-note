@@ -380,21 +380,22 @@ let rec=null,want=false,recStart=0,tick=null;
 function micUI(){const on=want;$('#mic').classList.toggle('on',on);$('#micl').textContent=on?'녹음 중지':'녹음 시작';
  $('#micic').innerHTML=on?'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>':'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>';
  clearInterval(tick);if(on){recStart=recStart||Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);stat('듣는 중 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))},1000)}else recStart=0}
-let pend='',everOk=false,active=false,endedAt=0,restarts=0,wake=null,watch=null,lastErr='',local=false;
+let plain=false,gotResult=false,pend='',everOk=false,active=false,endedAt=0,restarts=0,wake=null,watch=null,lastErr='',local=false;
 function commitPend(){const t=pend.trim();pend='';$('#partial').textContent='';if(t)addLine(t)}
 async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 async function checkLocal(){local=false;try{if(SR.available){const a=await SR.available({langs:[cfg.lang],processLocally:true});
  if(a==='available')local=true;else if(a==='downloadable'||a==='downloading'){SR.install({langs:[cfg.lang],processLocally:true}).then(ok=>{if(ok){local=true;if(want&&rec){try{rec.stop()}catch(e){}}}}).catch(()=>{})}}}catch(e){}}
 function makeRec(){
  const r=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
- try{if(local)r.processLocally=true}catch(e){}
- try{if('SpeechRecognitionPhrase' in window&&gloss().length)r.phrases=gloss().map(p=>new SpeechRecognitionPhrase(p,5))}catch(e){}
+ if(!plain){try{if(local)r.processLocally=true}catch(e){}
+ try{if('SpeechRecognitionPhrase' in window&&gloss().length)r.phrases=gloss().map(p=>new SpeechRecognitionPhrase(p,5))}catch(e){}}
  r.onstart=()=>{active=true;everOk=true;if(lastErr){lastErr='';}};
- r.onresult=e=>{restarts=0;let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
+ r.onresult=e=>{restarts=0;gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
   if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!everOk){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.');return}
   if(e.error==='no-speech'||e.error==='aborted')return;
   lastErr=e.error;restarts++;
+  if(!plain&&!gotResult){plain=true;local=false;note('기본 모드로 다시 듣는 중… ('+e.error+')');return}
   if(e.error==='network'&&!local)note('음성 인식 서버 연결이 불안정해 (network). 계속 이러면 알려줘.');
   else if(e.error==='audio-capture')note('마이크를 다른 앱이 쓰고 있을 수 있어 (audio-capture). 팀즈 마이크 설정 확인해줘.');
   else note('음성 인식 오류: '+e.error)};
@@ -408,7 +409,7 @@ function watchdog(){clearInterval(watch);watch=setInterval(()=>{if(!want){clearI
 $('#mic').addEventListener('click',()=>{
  if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
  if(want){want=false;clearInterval(watch);try{rec.stop()}catch(e){}micUI();keepAwake(false);return}
- note('');warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;micUI();checkLocal().finally(()=>{if(want){startRec();watchdog()}});keepAwake(true)});
+ note('');warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;gotResult=false;micUI();checkLocal().finally(()=>{if(want){startRec();watchdog()}});keepAwake(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want){keepAwake(true);if(!active&&Date.now()-endedAt>1500){try{rec.start()}catch(e){startRec()}}}});
 $('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want){checkLocal().finally(()=>{if(want)startRec()})}});
 
