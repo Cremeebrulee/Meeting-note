@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v18</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v19</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -142,6 +142,7 @@ h2{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 8px;display:flex;a
 #lines time{color:var(--fa);font-size:12px;padding-top:4px;grid-row:span 2;font-variant-numeric:tabular-nums}
 #lines p{margin:0}
 .o{font-size:16px;color:var(--ink)}
+.o.fx{cursor:help}.o.fx::after{content:'AI 보정';font-size:10px;color:var(--g);background:var(--gl);border-radius:4px;padding:1px 4px;margin-inline-start:6px;vertical-align:2px}
 .tr{color:var(--g);margin-top:3px!important;font-size:15px}
 .tr.wait{color:var(--fa)}
 .tr.err{cursor:pointer;text-decoration:underline;color:var(--red)}
@@ -296,7 +297,7 @@ const lineHTML=l=>`<li><time>${hm(l.t)}</time><p class="o" id="o_${esc(l.id)}">$
 function setTr(l){const el=document.getElementById('tr_'+l.id);if(!el)return;
  const msg=l.tr||(l.err==='na'?'이 기기에선 번역 안 돼 · 엣지에서 번역된 건 연동으로 보여':l.err?'번역 실패 · 눌러서 다시':'번역 중…');
  el.className='tr'+(l.tr?'':' wait')+(l.err&&!l.tr&&l.err!=='na'?' err':'');el.dataset.id=l.id;el.textContent=msg}
-function renderLines(){const m=M();$('#lines').innerHTML=m.lines.map(lineHTML).join('');m.lines.forEach(setTr)}
+function renderLines(){const m=M();$('#lines').innerHTML=m.lines.map(lineHTML).join('');m.lines.forEach(l=>{setTr(l);if(l.raw)markFixed(l)})}
 const LAB={todo:'남음',now:'진행 중',done:'완료'};
 function renderNotes(){const m=M();
  $('#agenda').innerHTML=m.agenda.length?m.agenda.map((a,i)=>`<li><span class="ai">${esc(a.item)}</span><button class="chip ${LAB[a.status]?a.status:'todo'}" data-ac="${i}">${LAB[a.status]||'남음'}</button><button class="x" data-ag="${i}" aria-label="삭제">×</button></li>`).join(''):'<li class="empty">미팅 전에 넣어두고 진행하면서 눌러서 체크해</li>';
@@ -325,31 +326,47 @@ async function translate(l){
 let newSince=0;
 function nearBottom(){return innerHeight+scrollY>=document.body.scrollHeight-160}
 const gloss=()=>String(cfg.gloss||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const meetCtx=m=>`회의 제목: ${m.title||'(없음)'}\n아젠다: ${m.agenda.map(a=>a.item).join(', ')||'(없음)'}\n용어집: ${gloss().join(', ')||'(없음)'}`;
 async function fixLine(l,m){
  if(!hasLM||!lmReady)return;
- const i=m.lines.indexOf(l);const ctx=m.lines.slice(Math.max(0,i-3),i).map(x=>x.o).join('\n')||'(없음)';const g=gloss();
+ const i=m.lines.indexOf(l);const ctx=m.lines.slice(Math.max(0,i-5),i).map(x=>x.o).join('\n')||'(없음)';const g=gloss();
  const extra=l.lang==='ko'?`\n특별 규칙: 이 문장이 사실은 영어로 말한 걸 한글 발음대로 받아 적은 것(예: "땡큐 포 유어 타임")이면, 원래 영어 문장으로 바꿔서 출력해.`
   :l.lang==='en'?`\n특별 규칙: 이 문장이 사실은 한국어로 말한 걸 영어로 잘못 받아 적어서 뜻이 안 통하는 영어라면, 정확히 [KO] 라고만 출력해. 억양 때문에 단어 몇 개만 틀린 영어라면 고쳐서 출력해.`:'';
  try{const se=await lmSession();
-  const out=await Promise.race([se.prompt(`너는 회의 음성 인식 결과를 교정하는 역할이야. 잘못 알아들은 단어(발음이 비슷한 오인식, 띄어쓰기, 고유명사)만 고쳐. 문장을 다듬거나 요약하거나 내용을 바꾸지 마. 확실하지 않으면 그대로 둬. 교정된 문장 한 줄만 출력해.${extra}
-용어집: ${g.length?g.join(', '):'(없음)'}
+  const out=await Promise.race([se.prompt(`너는 회의 음성 인식 결과를 교정하는 전문가야. 음성 인식은 발음이 비슷한 다른 단어로 자주 틀려(예: 억양 있는 영어, 브랜드명, 사람 이름, 업계 용어). 회의 맥락·앞 문장·용어집을 근거로, 말한 사람이 실제로 했을 문장을 복원해. 틀린 단어, 띄어쓰기, 문장 부호, 고유명사 표기를 적극적으로 고치되, 말하지 않은 내용을 덧붙이거나 요약하지는 마. 교정된 문장 한 줄만 출력해.${extra}
+${meetCtx(m)}
 앞 문장들:
 ${ctx}
 
 교정할 문장:
-${l.o}`),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),5000))]);
+${l.o}`),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),8000))]);
   if(se.destroy&&se!==LM)se.destroy();
   const t=String(out).trim().split('\n')[0].replace(/^["'“]|["'”]$/g,'').trim();
   if(t==='[KO]'){l.wrongLang=true;return}
-  if(t&&t!==l.o&&t.length<l.o.length*2.2+10){l.raw=l.o;l.o=t;const el=document.getElementById('o_'+l.id);if(el)el.textContent=t}
+  if(t&&t!==l.o&&t.length<l.o.length*2.2+10){l.raw=l.raw||l.o;l.o=t;markFixed(l)}
  }catch(e){}}
+function markFixed(l){const el=document.getElementById('o_'+l.id);if(!el)return;el.textContent=l.o;if(l.raw){el.title='원래 들린 말: '+l.raw;el.classList.add('fx')}}
+let batchBusy=false,sinceBatch=0;
+async function batchFix(m){if(batchBusy||!hasLM||!lmReady)return;const seg=m.lines.slice(-6);if(seg.length<3)return;batchBusy=true;
+ try{const se=await lmSession();
+  const out=await se.prompt(`아래는 회의 음성 인식으로 받아 적은 연속된 문장들이야. 문장이 중간에 잘리거나, 앞뒤 문장을 봐야 알 수 있는 오인식이 있어. 전체 흐름을 보고 각 줄을 교정해. 줄 수와 순서는 그대로 유지하고(합치거나 나누지 마), 말하지 않은 내용은 넣지 마. 언어는 각 줄의 원래 언어를 유지해.
+${meetCtx(m)}
+
+문장들:
+${seg.map((x,i)=>(i+1)+'. '+x.o).join('\n')}`,{responseConstraint:{type:'object',properties:{lines:{type:'array',items:{type:'string'}}},required:['lines']}});
+  if(se.destroy&&se!==LM)se.destroy();
+  const v=JSON.parse(String(out).replace(/^[^{]*/,'').replace(/[^}]*$/,''));
+  if(Array.isArray(v.lines)&&v.lines.length===seg.length){seg.forEach((x,i)=>{const t=String(v.lines[i]||'').replace(/^\d+\.\s*/,'').trim();
+   if(t&&t!==x.o&&t.length<x.o.length*2+12&&(isKo(t)===isKo(x.o))){x.raw=x.raw||x.o;x.o=t;markFixed(x);translate(x)}});touch()}
+ }catch(e){}
+ batchBusy=false}
 function autoLang(l){if(cfg.lang!=='auto'||!want)return;
  if(l.lang==='ko'&&!isKo(l.o)&&/[a-z]{2,}/i.test(l.o))switchRec('en-US');
  else if(l.lang==='en'&&(l.wrongLang||(l.conf!=null&&l.conf>0&&l.conf<0.35)))switchRec('ko-KR')}
 function switchRec(lang){if(recLang===lang)return;recLang=lang;renderHead();stat(lang==='en-US'?'영어 감지 → 영어로 듣는 중':'한국어 감지 → 한국어로 듣는 중');startRec()}
 function addLine(text,lang,conf){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};if(lang)l.lang=lang;if(conf!=null)l.conf=conf;m.lines.push(l);
  const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(nb)scrollTo(0,document.body.scrollHeight);
- touch();fixLine(l,m).then(()=>{autoLang(l);translate(l)});newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
+ touch();fixLine(l,m).then(()=>{autoLang(l);translate(l);if(++sinceBatch>=4){sinceBatch=0;batchFix(m)}});newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
 
 /* ---------- built-in AI (Prompt API) ---------- */
 const hasLM='LanguageModel' in self;
