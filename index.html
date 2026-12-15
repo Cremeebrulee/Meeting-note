@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>미팅 노트</title>
+<meta http-equiv="origin-trial" content="A3wSb20PKgs4Ky3xW6YeW5bQtNzxhIC6PDi76O9uq9r+cjSOBOI9GScEuYMPC8Q+LAP+QJ17ri6UvEjMUzXbSikAAABbeyJvcmlnaW4iOiJodHRwczovL2NyZW1lZWJydWxlZS5naXRodWIuaW86NDQzIiwiZmVhdHVyZSI6IkFJUHJvbXB0QVBJIiwiZXhwaXJ5IjoxODA1MDg1NzgxfQ==">
 <meta name="theme-color" content="#1a0f1f">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -142,9 +143,10 @@ h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
 </style>
 <section class="wrap" id="trApp">
 <h1>번역</h1>
-<p class="small" style="color:var(--mu)">팀즈·메일 쓸 때. 치는 대로 바로 번역돼 · 컴퓨터 안에서만 처리돼</p>
+<p class="small" style="color:var(--mu)">치는 대로 바로 번역되고, 잠깐 멈추면 AI가 업무 말투로 자연스럽게 다듬어 · 컴퓨터 안에서만 처리돼</p>
 <div class="trbar">
 <div class="seg" id="trMode"><button data-mode="auto" aria-pressed="true">자동</button><button data-mode="ko" aria-pressed="false">한 → 영</button><button data-mode="en" aria-pressed="false">영 → 한</button></div>
+<div class="seg" id="trTone"><button data-tone="mail" aria-pressed="true">메일</button><button data-tone="chat" aria-pressed="false">팀즈</button></div>
 <span id="trDir"></span>
 </div>
 <div class="trgrid">
@@ -244,7 +246,16 @@ let newSince=0;
 function nearBottom(){return innerHeight+scrollY>=document.body.scrollHeight-160}
 function addLine(text){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};m.lines.push(l);
  const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(nb)scrollTo(0,document.body.scrollHeight);
- touch();translate(l);newSince++;if(cfg.auto!==false&&newSince>=8&&sumReady)summarize()}
+ touch();translate(l);newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
+
+/* ---------- built-in AI (Prompt API) ---------- */
+const hasLM='LanguageModel' in self;
+let LM=null,lmReady=false;
+if(hasLM)LanguageModel.availability().then(a=>{lmReady=a==='available'}).catch(()=>{});
+function getLM(){if(!LM){const mon={monitor(mo){mo.addEventListener('downloadprogress',e=>{if(e.loaded<1)stat('AI 모델 받는 중 '+Math.round(e.loaded*100)+'%')})}};
+ LM=LanguageModel.create({expectedInputs:[{type:'text',languages:['en','ko']}],expectedOutputs:[{type:'text',languages:['en','ko']}],...mon})
+  .catch(()=>LanguageModel.create(mon)).then(x=>{lmReady=true;return x}).catch(e=>{LM=null;throw e})}return LM}
+async function lmSession(){const b=await getLM();return b.clone?await b.clone():b}
 
 /* ---------- summary (on-device) ---------- */
 const hasSum='Summarizer' in self;
@@ -257,8 +268,30 @@ function getSM(){if(!SM){const mon={monitor(mo){mo.addEventListener('downloadpro
 const parse=t=>String(t||'').split('\n').map(s=>s.replace(/^\s*([*\-•]|\d+[.)])\s*/,'').trim()).filter(s=>s&&!/^none\.?$/i.test(s)&&!/^(no|there are no) action items/i.test(s));
 async function summarize(){
  const m=M();if(busy||!m.lines.length)return;
- if(!hasSum){note('이 브라우저엔 요약 기능이 없어. 업무 컴퓨터 엣지에서 정리하면 연동으로 여기도 보여.');return}
+if(!hasSum&&!hasLM){note('이 브라우저엔 요약 기능이 없어. 업무 컴퓨터 엣지에서 정리하면 연동으로 여기도 보여.');return}
  busy=true;newSince=0;$('#sum').textContent='정리 중…';
+ if(hasLM){try{
+  const se=await lmSession();
+  const tx=m.lines.map(l=>`[${hm(l.t)}] ${l.o}`).join('\n');
+  const ag=m.agenda.map(a=>'- '+a.item).join('\n')||'(없음)';
+  const out=await se.prompt(`다음은 회의 실시간 기록이야. 한국어와 영어가 섞여 있어.
+한국어로 정리해서 JSON만 출력해: {"summary":["핵심 요약 3~6개, 짧은 문장"],"todos":["구체적인 할 일. 담당자·기한이 나오면 괄호로"]}
+할 일은 누군가 하기로 한 것만. 없으면 빈 배열.
+계획된 아젠다:
+${ag}
+
+기록:
+${tx}`,{responseConstraint:{type:'object',properties:{summary:{type:'array',items:{type:'string'}},todos:{type:'array',items:{type:'string'}}},required:['summary','todos']}});
+  if(se.destroy&&se!==LM)se.destroy();
+  const v=JSON.parse(String(out).replace(/^[^{]*/,'').replace(/[^}]*$/,''));
+  m.summary=(v.summary||[]).map(String).filter(Boolean);
+  const nt=(v.todos||[]).map(String).filter(Boolean);
+  const keep=m.todos.filter(t=>!t.ai||t.done);const have=new Set(keep.map(t=>t.task));
+  m.todos=[...keep,...nt.filter(x=>!have.has(x)).map(x=>({task:x,done:false,ai:true}))];
+  touch();renderNotes();stat('정리 완료 '+hm(Date.now()));
+  if(document.body.dataset.tab==='live')$('[data-t=notes]').textContent='정리 •';
+  busy=false;$('#sum').textContent='지금 정리';return
+ }catch(e){}}
  try{
   const sm=await getSM();
   const en=m.lines.map(l=>isKo(l.o)?l.tr:l.o).filter(Boolean).join('\n');
@@ -285,7 +318,7 @@ function micUI(){const on=want;$('#mic').classList.toggle('on',on);$('#micl').te
 function startRec(){rec=new SR();rec.lang=cfg.lang;rec.continuous=true;rec.interimResults=true;
  rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const t=r[0].transcript.trim();if(t)addLine(t)}else it+=r[0].transcript}$('#partial').textContent=it};
  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.')}else if(e.error!=='no-speech'&&e.error!=='aborted')stat('음성 인식: '+e.error)};
- rec.onend=()=>{$('#partial').textContent='';if(want){try{rec.start()}catch(err){setTimeout(()=>{if(want)startRec()},300)}}else{micUI();if(cfg.auto!==false&&newSince>0&&sumReady)summarize()}};
+ rec.onend=()=>{$('#partial').textContent='';if(want){try{rec.start()}catch(err){setTimeout(()=>{if(want)startRec()},300)}}else{micUI();if(cfg.auto!==false&&newSince>0&&(sumReady||lmReady))summarize()}};
  try{rec.start()}catch(e){}}
 $('#mic').addEventListener('click',()=>{
  if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
@@ -372,7 +405,7 @@ $('#ssql').addEventListener('click',()=>copyText(SQL,()=>{$('#smsg').textContent
 $('#soff').addEventListener('click',()=>{cfg.url=cfg.key=cfg.room='';saveCfg();renderHead();$('#syncl').textContent='연동';$('#smsg').textContent='연동 껐어'});
 
 /* ---------- translate tab ---------- */
-let trMode='auto',trSeq=0,trT=null;
+let trMode='auto',trTone='mail',trSeq=0,trT=null,trT2=null,trAC=null;
 try{$('#trIn').value=localStorage.getItem('meetnote.trin')||''}catch(e){}
 const trDir=t=>trMode==='ko'?'ko':trMode==='en'?'en':(isKo(t)?'ko':'en');
 async function runTr(){const t=$('#trIn').value;try{localStorage.setItem('meetnote.trin',t)}catch(e){}
@@ -381,14 +414,28 @@ async function runTr(){const t=$('#trIn').value;try{localStorage.setItem('meetno
  const src=trDir(t),dst=src==='ko'?'en':'ko';$('#trDir').textContent=(src==='ko'?'한국어 → English':'English → 한국어')+' · 번역 중…';
  try{const tr=await getTr(src,dst);const lines=t.split('\n');
   const out=await Promise.all(lines.map(l=>l.trim()?tr.translate(l):Promise.resolve(l)));
-  if(seq!==trSeq)return;$('#trOut').value=out.join('\n');$('#trDir').textContent=src==='ko'?'한국어 → English':'English → 한국어'}
+  if(seq!==trSeq)return;$('#trOut').value=out.join('\n');$('#trDir').textContent=(src==='ko'?'한국어 → English':'English → 한국어')+(hasLM?' · 잠깐 멈추면 다듬어':'');clearTimeout(trT2);if(hasLM)trT2=setTimeout(()=>polish(seq,t,src),900)}
  catch(e){if(seq===trSeq)$('#trDir').textContent='번역 실패 · '+(e.message||'다시 해줘')}}
-$('#trIn').addEventListener('input',()=>{clearTimeout(trT);trT=setTimeout(runTr,350)});
+async function polish(seq,t,src){if(seq!==trSeq)return;
+ if(trAC)trAC.abort();const ac=trAC=new AbortController();
+ const lbl=src==='ko'?'한국어 → English':'English → 한국어';$('#trDir').textContent=lbl+' · AI가 다듬는 중…';
+ const tone=src==='ko'?(trTone==='mail'?'a professional business email to an overseas colleague (polite, clear, natural)':'a Microsoft Teams chat message to a colleague (friendly, concise, natural)')
+  :(trTone==='mail'?'자연스러운 한국어 업무 메일 말투(존댓말, 번역투 없이)':'자연스러운 한국어 팀즈 메신저 말투(존댓말, 짧고 부드럽게)');
+ const p=src==='ko'?`Translate the Korean text below into natural English, written as ${tone}. Keep every piece of meaning, names, numbers, dates and line breaks. Do not add greetings, sign-offs or anything not in the original. Output only the English text.\n\n${t}`
+  :`아래 영어를 ${tone}로 번역해. 뜻, 이름, 숫자, 날짜, 줄바꿈을 그대로 지키고 원문에 없는 인사말이나 내용은 넣지 마. 번역문만 출력해.\n\n${t}`;
+ try{const se=await lmSession();let acc='';
+  const st=se.promptStreaming(p,{signal:ac.signal});
+  for await(const ch of st){if(seq!==trSeq){ac.abort();return}acc=ch.startsWith(acc)&&acc?ch:acc+ch;$('#trOut').value=acc.trim()}
+  if(se.destroy&&se!==LM)se.destroy();
+  if(seq===trSeq)$('#trDir').textContent=lbl+' · 자연스럽게 다듬음'}
+ catch(e){if(seq===trSeq&&e.name!=='AbortError')$('#trDir').textContent=lbl+' · 기본 번역 (AI 다듬기 실패)'}}
+$('#trTone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;trTone=b.dataset.tone;$('#trTone').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));runTr()});
+$('#trIn').addEventListener('input',()=>{clearTimeout(trT);clearTimeout(trT2);trT=setTimeout(runTr,350)});
 $('#trMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;trMode=b.dataset.mode;$('#trMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));warm();runTr()});
 $('#trClear').addEventListener('click',()=>{$('#trIn').value='';runTr();$('#trIn').focus()});
 $('#trSwap').addEventListener('click',()=>{const o=$('#trOut').value;if(!o)return;$('#trIn').value=o;runTr()});
 $('#trCopy').addEventListener('click',()=>copyText($('#trOut').value,()=>{$('#trCopy').textContent='복사됨';setTimeout(()=>$('#trCopy').textContent='복사',1500)}));
-const setApp=a=>{document.body.dataset.app=a;document.querySelectorAll('.apptabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.app===a));try{localStorage.setItem('meetnote.app',a)}catch(e){}if(a==='tr'){warm();if($('#trIn').value)runTr()}};
+const setApp=a=>{document.body.dataset.app=a;document.querySelectorAll('.apptabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.app===a));try{localStorage.setItem('meetnote.app',a)}catch(e){}if(a==='tr'){warm();if(hasLM)getLM().catch(()=>{});if($('#trIn').value)runTr()}};
 document.querySelectorAll('.apptabs button').forEach(b=>b.addEventListener('click',()=>setApp(b.dataset.app)));
 let app0='meet';try{app0=localStorage.getItem('meetnote.app')||'meet'}catch(e){}
 setApp(app0);
