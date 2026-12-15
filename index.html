@@ -39,7 +39,7 @@ body[data-app=meet] #trApp{display:none}
 </style></head><body>
 
 <div class="appbar"><div class="wrap">
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v12</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -387,7 +387,6 @@ async function checkLocal(){local=false;try{if(SR.available){const a=await SR.av
  if(a==='available')local=true;else if(a==='downloadable'||a==='downloading'){SR.install({langs:[cfg.lang],processLocally:true}).then(ok=>{if(ok){local=true;if(want&&rec){try{rec.stop()}catch(e){}}}}).catch(()=>{})}}}catch(e){}}
 function makeRec(){
  const r=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
- if(!plain){try{if(local)r.processLocally=true}catch(e){}}
  r.onstart=()=>{active=true;everOk=true;if(lastErr){lastErr='';}};
  r.onresult=e=>{restarts=0;gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
@@ -408,9 +407,9 @@ function watchdog(){clearInterval(watch);watch=setInterval(()=>{if(!want){clearI
 $('#mic').addEventListener('click',()=>{
  if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
  if(want){want=false;clearInterval(watch);try{rec.stop()}catch(e){}micUI();keepAwake(false);return}
- note('');warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;gotResult=false;micUI();checkLocal().finally(()=>{if(want){startRec();watchdog()}});keepAwake(true)});
+ note('');warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;gotResult=false;micUI();startRec();watchdog();keepAwake(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want){keepAwake(true);if(!active&&Date.now()-endedAt>1500){try{rec.start()}catch(e){startRec()}}}});
-$('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want){checkLocal().finally(()=>{if(want)startRec()})}});
+$('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want)startRec()});
 
 /* ---------- controls ---------- */
 $('#sum').addEventListener('click',()=>{warm();summarize()});
