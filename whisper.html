@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whisper 테스트</title>
+<link rel="icon" href="favicon.svg">
+<style>
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;src:url(fonts/PretendardVariable.woff2) format("woff2-variations")}
+:root{--ln:#e3e9e5;--ink:#16201a;--mu:#66736b;--g:#13804c;--gl:#e7f4ec;--red:#c8423b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:15px/1.6 "Pretendard Variable",system-ui,sans-serif}
+.w{max-width:720px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:30px;font-weight:800;margin:0 0 4px}
+p{color:var(--mu);margin:0 0 18px}
+button,select{font:inherit;min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--ln);background:#fff;cursor:pointer}
+.pri{background:var(--g);color:#fff;border:0;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+ul{list-style:none;padding:0;margin:0 0 20px;border:1px solid var(--ln);border-radius:14px}
+li{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--ln)}li:last-child{border:0}
+li b{width:20px;font-weight:800}.ok{color:var(--g)}.no{color:var(--red)}.wt{color:#9aa59f}
+li span{flex:1}li small{color:var(--mu)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#out{background:var(--gl);border-radius:12px;padding:14px;min-height:60px;white-space:pre-wrap;margin-top:10px}
+progress{width:100%;height:8px;accent-color:var(--g)}
+</style></head><body><div class="w">
+<h1>Whisper 테스트</h1>
+<p>업무 컴퓨터 엣지에서 위에서부터 순서대로 눌러줘. 끝나면 결과 복사해서 보내줘.</p>
+<ul id="list"></ul>
+<div class="row"><select id="model">
+<option value="base">base (가벼움, ~80MB)</option>
+<option value="small" selected>small (중간, ~250MB)</option>
+<option value="turbo">large-v3-turbo (제일 정확, ~600MB)</option>
+</select><button class="pri" id="load">1. 모델 받기</button></div>
+<progress id="prog" value="0" max="100"></progress>
+<div class="row"><button class="pri" id="rec" disabled>2. 8초 녹음해서 인식</button><span id="rs" style="color:var(--mu)"></span></div>
+<div id="out">여기에 인식 결과가 나와</div>
+<div class="row"><button id="copy">결과 복사</button></div>
+</div>
+<script type="module">
+const $=s=>document.querySelector(s);
+const C=[['gpu','WebGPU (빠르게 돌리기)'],['lib','AI 라이브러리'],['hf','모델 저장소 접속 (Hugging Face)'],['dl','모델 받기'],['run','인식 속도']];
+const R={};
+const draw=()=>{$('#list').innerHTML='';for(const[k,n]of C){const r=R[k]||{s:'wt',m:'대기'};const li=document.createElement('li');const b=document.createElement('b');b.className=r.s;b.textContent=r.s==='ok'?'O':r.s==='no'?'X':'·';const sp=document.createElement('span');sp.textContent=n;const sm=document.createElement('small');sm.textContent=r.m;li.append(b,sp,sm);$('#list').append(li)}};
+const set=(k,s,m)=>{R[k]={s,m};draw()};draw();
+let gpu=false;
+(async()=>{try{const a=navigator.gpu&&await navigator.gpu.requestAdapter();gpu=!!a;set('gpu',a?'ok':'no',a?'됨':'안 됨 (느리게 돌아가)')}catch(e){set('gpu','no','안 됨')}})();
+(async()=>{const c=new AbortController();setTimeout(()=>c.abort(),8000);try{await fetch('https://huggingface.co/onnx-community/whisper-base/resolve/main/config.json',{signal:c.signal});set('hf','ok','열려 있음')}catch(e){set('hf','no','막혀 있음')}})();
+let T=null;
+try{T=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js');T.env.allowLocalModels=false;set('lib','ok','됨 (jsdelivr)')}catch(e){set('lib','no','안 됨 ('+e.message+')')}
+const M={base:'onnx-community/whisper-base',small:'onnx-community/whisper-small',turbo:'onnx-community/whisper-large-v3-turbo'};
+let asr=null;
+$('#load').addEventListener('click',async()=>{if(!T)return;$('#load').disabled=true;asr=null;const key=$('#model').value;set('dl','wt','받는 중…');
+ const files={};const t0=performance.now();
+ try{asr=await T.pipeline('automatic-speech-recognition',M[key],{device:gpu?'webgpu':'wasm',
+  dtype:gpu?{encoder_model:key==='turbo'?'fp16':'fp32',decoder_model_merged:'q4'}:'q8',
+  progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];let l=0,t=0;for(const[a,b]of Object.values(files)){l+=a;t+=b}$('#prog').value=l/t*100;set('dl','wt',Math.round(l/1048576)+' / '+Math.round(t/1048576)+'MB')}}});
+  set('dl','ok',key+' 받음 ('+Math.round((performance.now()-t0)/1000)+'초)');$('#prog').value=100;$('#rec').disabled=false}
+ catch(e){set('dl','no','실패 ('+(e.message||e)+')')}
+ $('#load').disabled=false});
+$('#rec').addEventListener('click',async()=>{if(!asr)return;$('#rec').disabled=true;
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:true});const mr=new MediaRecorder(st);const ch=[];mr.ondataavailable=e=>ch.push(e.data);
+  mr.start();let n=8;$('#rs').textContent='말해봐… '+n;const iv=setInterval(()=>{n--;$('#rs').textContent=n>0?'말해봐… '+n:'인식 중…'},1000);
+  await new Promise(r=>setTimeout(r,8000));clearInterval(iv);await new Promise(r=>{mr.onstop=r;mr.stop()});st.getTracks().forEach(t=>t.stop());
+  const buf=await new Blob(ch).arrayBuffer();const ac=new AudioContext({sampleRate:16000});const au=await ac.decodeAudioData(buf);const pcm=au.getChannelData(0);
+  $('#rs').textContent='인식 중…';const t0=performance.now();
+  const out=await asr(pcm,{task:'transcribe',chunk_length_s:30});
+  const sec=(performance.now()-t0)/1000;$('#out').textContent=out.text.trim()||'(아무것도 못 들음)';
+  set('run',sec<4?'ok':'no','8초 음성을 '+sec.toFixed(1)+'초에 인식'+(sec<4?' · 실시간 가능':' · 실시간은 느림'));$('#rs').textContent=''}
+ catch(e){set('run','no','실패 ('+(e.message||e)+')');$('#rs').textContent=''}
+ $('#rec').disabled=false});
+$('#copy').addEventListener('click',()=>{const t=C.map(([k,n])=>((R[k]||{}).s==='ok'?'O ':(R[k]||{}).s==='no'?'X ':'- ')+n+': '+((R[k]||{}).m||'안 함')).join('\n')+'\n모델: '+$('#model').value+'\n인식 결과: '+$('#out').textContent;
+ navigator.clipboard.writeText(t).then(()=>{$('#copy').textContent='복사됨'}).catch(()=>{$('#out').textContent=t})});
+</script>
+</body></html>
