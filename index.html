@@ -352,15 +352,28 @@ let rec=null,want=false,recStart=0,tick=null;
 function micUI(){const on=want;$('#mic').classList.toggle('on',on);$('#micl').textContent=on?'녹음 중지':'녹음 시작';
  $('#micic').innerHTML=on?'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>':'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>';
  clearInterval(tick);if(on){recStart=recStart||Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);stat('듣는 중 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))},1000)}else recStart=0}
-function startRec(){rec=new SR();rec.lang=cfg.lang;rec.continuous=true;rec.interimResults=true;
- rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const t=r[0].transcript.trim();if(t)addLine(t)}else it+=r[0].transcript}$('#partial').textContent=it};
- rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.')}else if(e.error!=='no-speech'&&e.error!=='aborted')stat('음성 인식: '+e.error)};
- rec.onend=()=>{$('#partial').textContent='';if(want){try{rec.start()}catch(err){setTimeout(()=>{if(want)startRec()},300)}}else{micUI();if(cfg.auto!==false&&newSince>0&&(sumReady||lmReady))summarize()}};
- try{rec.start()}catch(e){}}
+let pend='',everOk=false,lastAct=0,restarts=0,wake=null,watch=null;
+function commitPend(){const t=pend.trim();pend='';$('#partial').textContent='';if(t)addLine(t)}
+async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+function startRec(){
+ if(rec){rec.onend=rec.onerror=rec.onresult=null;try{rec.abort()}catch(e){}}
+ const r=rec=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;
+ r.onstart=()=>{everOk=true;lastAct=Date.now()};
+ r.onresult=e=>{lastAct=Date.now();let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
+ r.onerror=e=>{
+  if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!everOk){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.');return}
+  if(e.error!=='no-speech'&&e.error!=='aborted')stat('잠깐 끊겨서 다시 연결 중 ('+e.error+')')};
+ r.onend=()=>{if(r!==rec)return;commitPend();
+  if(want){restarts++;setTimeout(()=>{if(want&&r===rec)startRec()},restarts>3?1000:150)}
+  else{micUI();keepAwake(false);if(cfg.auto!==false&&newSince>0&&(sumReady||lmReady))summarize()}};
+ lastAct=Date.now();try{r.start()}catch(e){setTimeout(()=>{if(want)startRec()},500)}}
+function watchdog(){clearInterval(watch);watch=setInterval(()=>{if(!want){clearInterval(watch);return}
+ if(Date.now()-lastAct>20000){lastAct=Date.now();commitPend();startRec()}},5000)}
 $('#mic').addEventListener('click',()=>{
  if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
- if(want){want=false;try{rec.stop()}catch(e){}micUI();return}
- warm();want=true;micUI();startRec()});
+ if(want){want=false;clearInterval(watch);try{rec.stop()}catch(e){}micUI();keepAwake(false);return}
+ warm();want=true;everOk=false;restarts=0;micUI();startRec();watchdog();keepAwake(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want){keepAwake(true);if(Date.now()-lastAct>3000)startRec()}});
 $('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want&&rec){try{rec.stop()}catch(e){}}});
 
 /* ---------- controls ---------- */
