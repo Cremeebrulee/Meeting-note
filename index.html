@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v20</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v21</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -154,6 +154,12 @@ h2{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 8px;display:flex;a
 .add textarea:focus,.add input:focus{border-color:var(--g);outline:none}
 .add button{border:1px solid var(--ln);color:var(--ink);background:#fff}
 .empty{color:var(--fa);font-size:14px}
+.jump{position:sticky;bottom:16px;display:flex;justify-content:flex-end;gap:8px;pointer-events:none;margin-top:12px;z-index:3}
+.jump button{pointer-events:auto;min-height:42px;min-width:42px;justify-content:center;border-radius:999px;background:#fff;border:1px solid var(--ln);color:var(--ink);box-shadow:0 4px 14px rgba(20,30,24,.12)}
+.jump button:hover{border-color:var(--g);color:var(--g);background:#fff}
+#toBot.has{background:var(--g);color:#fff;border-color:var(--g);padding:0 14px}
+#newCnt{font-size:13px;font-weight:600}
+.jump.hide{visibility:hidden}
 </style>
 <div class="wrap" id="meetMain">
 <div class="tabs"><button data-t="live" aria-selected="true">실시간</button><button data-t="notes" aria-selected="false">정리</button></div>
@@ -163,6 +169,7 @@ h2{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 8px;display:flex;a
 <ul id="lines"></ul>
 <p id="partial"></p>
 <form class="add" id="addf"><textarea id="addt" rows="1" placeholder="직접 입력해도 번역·정리돼"></textarea><button>추가</button></form>
+<div class="jump"><button id="toTop" aria-label="맨 위로"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button id="toBot" aria-label="맨 아래로"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg><span id="newCnt"></span></button></div>
 </section>
 
 <style>
@@ -299,7 +306,7 @@ const lineHTML=l=>`<li><time>${hm(l.t)}</time><p class="o" id="o_${esc(l.id)}">$
 function setTr(l){const el=document.getElementById('tr_'+l.id);if(!el)return;
  const msg=l.tr||(l.err==='na'?'이 기기에선 번역 안 돼 · 엣지에서 번역된 건 연동으로 보여':l.err?'번역 실패 · 눌러서 다시':'번역 중…');
  el.className='tr'+(l.tr?'':' wait')+(l.err&&!l.tr&&l.err!=='na'?' err':'');el.dataset.id=l.id;el.textContent=msg}
-function renderLines(){const m=M();$('#lines').innerHTML=m.lines.map(lineHTML).join('');m.lines.forEach(l=>{setTr(l);if(l.raw)markFixed(l)})}
+function renderLines(){unseen=0;setTimeout(()=>{try{jumpUI()}catch(e){}},0);const m=M();$('#lines').innerHTML=m.lines.map(lineHTML).join('');m.lines.forEach(l=>{setTr(l);if(l.raw)markFixed(l)})}
 const LAB={todo:'남음',now:'진행 중',done:'완료'};
 function renderNotes(){const m=M();
  $('#agenda').innerHTML=m.agenda.length?m.agenda.map((a,i)=>`<li><span class="ai">${esc(a.item)}</span><button class="chip ${LAB[a.status]?a.status:'todo'}" data-ac="${i}">${LAB[a.status]||'남음'}</button><button class="x" data-ag="${i}" aria-label="삭제">×</button></li>`).join(''):'<li class="empty">미팅 전에 넣어두고 진행하면서 눌러서 체크해</li>';
@@ -381,13 +388,13 @@ function autoLang(l){if(cfg.lang!=='auto'||!want)return;
  else if(l.lang==='en'&&(l.wrongLang||(l.conf!=null&&l.conf>0&&l.conf<0.35)))switchRec('ko-KR')}
 function switchRec(lang){if(recLang===lang)return;recLang=lang;renderHead();stat(lang==='en-US'?'영어 감지 → 영어로 듣는 중':'한국어 감지 → 한국어로 듣는 중');startRec()}
 function addLine(text,lang,conf){const m=M();const fixed=glossFix(text);const l={id:uid(),t:Date.now(),o:fixed,tr:''};if(fixed!==text)l.raw=text;if(lang)l.lang=lang;if(conf!=null)l.conf=conf;m.lines.push(l);
- const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(l.raw)markFixed(l);if(nb)scrollTo(0,document.body.scrollHeight);
+ const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(l.raw)markFixed(l);if(nb)scrollTo(0,document.body.scrollHeight);else unseen++;jumpUI();
  touch();fixLine(l,m).then(()=>{autoLang(l);translate(l);if(++sinceBatch>=4){sinceBatch=0;batchFix(m)}});newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
 
 /* ---------- built-in AI (Prompt API) ---------- */
 const hasLM='LanguageModel' in self;
 let LM=null,lmReady=false;
-const aiUI=()=>{const e=document.getElementById('aiState');if(!e)return;e.className=lmReady?'on':'';e.textContent=lmReady?'AI 보정 켜짐':hasLM?'AI 준비 중':'AI 보정 없음 · 단어장만'};setInterval(aiUI,2000);
+const aiUI=()=>{const e=document.getElementById('aiState');if(!e)return;e.className=lmReady?'on':'';e.textContent=lmReady?'AI 보정 켜짐':hasLM?'AI 준비 중':'AI 보정 없음 · 단어장만'};setInterval(aiUI,2000);setTimeout(aiUI,0);
 if(hasLM)LanguageModel.availability().then(a=>{lmReady=a==='available'}).catch(()=>{});
 function getLM(){if(!LM){const mon={monitor(mo){mo.addEventListener('downloadprogress',e=>{if(e.loaded<1)stat('AI 모델 받는 중 '+Math.round(e.loaded*100)+'%')})}};
  LM=LanguageModel.create({expectedInputs:[{type:'text',languages:['en','ko']}],expectedOutputs:[{type:'text',languages:['en','ko']}],...mon})
@@ -506,6 +513,11 @@ $('#q').addEventListener('input',e=>{q=e.target.value;renderSide()});
 $('#new2').addEventListener('click',()=>{document.body.classList.remove('sideopen');$('#new').click()});
 $('#sideBtn').addEventListener('click',()=>document.body.classList.toggle('sideopen'));
 $('#scrim').addEventListener('click',()=>document.body.classList.remove('sideopen'));
+let unseen=0;
+const jumpUI=()=>{const scrollable=document.body.scrollHeight>innerHeight+200;$('.jump').classList.toggle('hide',!scrollable);if(nearBottom()){unseen=0}$('#toBot').classList.toggle('has',unseen>0);$('#newCnt').textContent=unseen>0?'새 문장 '+unseen:''};
+addEventListener('scroll',jumpUI,{passive:true});addEventListener('resize',jumpUI);
+$('#toTop').addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
+$('#toBot').addEventListener('click',()=>{unseen=0;scrollTo({top:document.body.scrollHeight,behavior:'smooth'});jumpUI()});
 $('#titleEdit').addEventListener('click',()=>{const t=$('#title');t.focus();t.select()});
 $('#title').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
 $('#title').addEventListener('input',e=>{M().title=e.target.value;touch();renderSide()});
