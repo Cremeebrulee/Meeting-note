@@ -43,7 +43,13 @@ header{border-bottom:1px solid var(--ln);padding:18px 0 16px}
 .tog input{width:20px;height:20px;accent-color:var(--ro)}
 #note{display:none;margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--pn);color:var(--mu);font-size:14px}
 #sync.on{border-color:var(--ro);color:var(--ro)}
+.apptabs{display:flex;gap:4px;padding:10px 16px 0;max-width:1240px;margin:0 auto}
+.apptabs button{border:0;background:none;border-radius:0;border-bottom:2px solid transparent;font-weight:600;color:var(--du);padding:0 14px}
+.apptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ro)}
+body[data-app=tr] header,body[data-app=tr] #meetMain{display:none}
+body[data-app=meet] #trApp{display:none}
 </style></head><body>
+<nav class="apptabs"><button data-app="meet" aria-selected="true">미팅 노트</button><button data-app="tr" aria-selected="false">번역</button></nav>
 
 <header><div class="wrap">
 <div class="top">
@@ -84,7 +90,7 @@ h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
 .add textarea,.add input{flex:1;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:16px;resize:vertical;min-height:44px}
 .empty{color:var(--du);font-size:14px}
 </style>
-<div class="wrap">
+<div class="wrap" id="meetMain">
 <div class="tabs"><button data-t="live" aria-selected="true">실시간</button><button data-t="notes" aria-selected="false">정리</button></div>
 <main>
 <section id="live">
@@ -119,6 +125,33 @@ h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
 </section>
 </main>
 </div>
+
+<style>
+#trApp{padding-top:20px;padding-bottom:48px}
+#trApp h1{font-weight:300;font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 6px}
+.trbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.seg{display:flex;gap:4px;background:var(--pn);border:1px solid var(--ln);border-radius:999px;padding:3px}
+.seg button{border:0;min-height:38px;background:none}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#trDir{color:var(--mu);font-size:14px;margin-inline-end:auto}
+.trgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){.trgrid{grid-template-columns:minmax(0,1fr)}}
+.trgrid textarea{width:100%;min-height:42vh;background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:16px;font-size:17px;line-height:1.6;resize:vertical}
+#trOut{border-color:var(--ro)}
+.trfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+</style>
+<section class="wrap" id="trApp">
+<h1>번역</h1>
+<p class="small" style="color:var(--mu)">팀즈·메일 쓸 때. 치는 대로 바로 번역돼 · 컴퓨터 안에서만 처리돼</p>
+<div class="trbar">
+<div class="seg" id="trMode"><button data-mode="auto" aria-pressed="true">자동</button><button data-mode="ko" aria-pressed="false">한 → 영</button><button data-mode="en" aria-pressed="false">영 → 한</button></div>
+<span id="trDir"></span>
+</div>
+<div class="trgrid">
+<div><textarea id="trIn" placeholder="여기에 쓰거나 붙여넣기"></textarea><div class="trfoot"><button id="trClear">지우기</button></div></div>
+<div><textarea id="trOut" readonly placeholder="번역"></textarea><div class="trfoot"><button id="trSwap">결과를 원문으로</button><button class="pri" id="trCopy">복사</button></div></div>
+</div>
+</section>
 
 <style>
 .modal{display:none;position:fixed;inset:0;background:#000b;padding:16px;z-index:9;overflow:auto}
@@ -338,6 +371,27 @@ $('#slink').addEventListener('click',()=>{if(!syncOn()){$('#smsg').textContent='
 $('#ssql').addEventListener('click',()=>copyText(SQL,()=>{$('#smsg').textContent='SQL 복사했어. Supabase SQL Editor에 붙여넣고 Run.'}));
 $('#soff').addEventListener('click',()=>{cfg.url=cfg.key=cfg.room='';saveCfg();renderHead();$('#syncl').textContent='연동';$('#smsg').textContent='연동 껐어'});
 
+/* ---------- translate tab ---------- */
+let trMode='auto',trSeq=0,trT=null;
+try{$('#trIn').value=localStorage.getItem('meetnote.trin')||''}catch(e){}
+const trDir=t=>trMode==='ko'?'ko':trMode==='en'?'en':(isKo(t)?'ko':'en');
+async function runTr(){const t=$('#trIn').value;try{localStorage.setItem('meetnote.trin',t)}catch(e){}
+ const seq=++trSeq;if(!t.trim()){$('#trOut').value='';$('#trDir').textContent='';return}
+ if(!hasTr){$('#trDir').textContent='이 기기에선 번역이 안 돼 · 업무 컴퓨터 엣지에서 써줘';return}
+ const src=trDir(t),dst=src==='ko'?'en':'ko';$('#trDir').textContent=(src==='ko'?'한국어 → English':'English → 한국어')+' · 번역 중…';
+ try{const tr=await getTr(src,dst);const lines=t.split('\n');
+  const out=await Promise.all(lines.map(l=>l.trim()?tr.translate(l):Promise.resolve(l)));
+  if(seq!==trSeq)return;$('#trOut').value=out.join('\n');$('#trDir').textContent=src==='ko'?'한국어 → English':'English → 한국어'}
+ catch(e){if(seq===trSeq)$('#trDir').textContent='번역 실패 · '+(e.message||'다시 해줘')}}
+$('#trIn').addEventListener('input',()=>{clearTimeout(trT);trT=setTimeout(runTr,350)});
+$('#trMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;trMode=b.dataset.mode;$('#trMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));warm();runTr()});
+$('#trClear').addEventListener('click',()=>{$('#trIn').value='';runTr();$('#trIn').focus()});
+$('#trSwap').addEventListener('click',()=>{const o=$('#trOut').value;if(!o)return;$('#trIn').value=o;runTr()});
+$('#trCopy').addEventListener('click',()=>copyText($('#trOut').value,()=>{$('#trCopy').textContent='복사됨';setTimeout(()=>$('#trCopy').textContent='복사',1500)}));
+const setApp=a=>{document.body.dataset.app=a;document.querySelectorAll('.apptabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.app===a));try{localStorage.setItem('meetnote.app',a)}catch(e){}if(a==='tr'){warm();if($('#trIn').value)runTr()}};
+document.querySelectorAll('.apptabs button').forEach(b=>b.addEventListener('click',()=>setApp(b.dataset.app)));
+let app0='meet';try{app0=localStorage.getItem('meetnote.app')||'meet'}catch(e){}
+setApp(app0);
 setTab('live');saveCfg();renderAll();
 if(!SR)note('이 브라우저는 녹음을 못 해. 입력창에 키보드 받아쓰기로 넣어줘.');
 else if(!hasTr)note('이 기기에선 번역·요약이 안 돼. 업무 컴퓨터 엣지에서 처리된 건 연동하면 여기서도 보여.');
