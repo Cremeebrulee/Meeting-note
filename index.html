@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v22</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v23</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -125,7 +125,6 @@ body[data-app=tr] #recbar{display:none}
 <div class="bar">
 <button id="mic" aria-label="녹음"><svg id="micic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span id="micl">녹음 시작</span></button>
 <button id="lang" aria-label="인식 언어"></button>
-<button id="src" aria-label="소리 가져오는 곳"></button>
 <span id="aiState" title="AI 보정 상태"></span><span id="stat">대기 중</span>
 <label class="tog"><input type="checkbox" id="auto" checked>자동 정리</label>
 <button id="sum" class="sec">지금 정리</button>
@@ -317,7 +316,6 @@ function renderHead(){const m=M();if(document.activeElement!==$('#title'))$('#ti
  renderSide();
  $('#lang').textContent=cfg.lang==='auto'?('자동 · 지금 '+(recLang==='en-US'?'영어':'한국어')):cfg.lang==='en-US'?'영어로만 듣기':'한국어로만 듣기';
  $('#auto').checked=cfg.auto!==false;
- $('#src').textContent=srcLabel();
  $('#sync').classList.toggle('on',!!syncOn())}
 function renderAll(){renderHead();renderLines();renderNotes()}
 
@@ -505,7 +503,7 @@ $('#mic').addEventListener('click',()=>{
  if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
  if(want){want=false;clearInterval(watch);try{rec.stop()}catch(e){}micUI();keepAwake(false);if(srcTrack){try{srcTrack.stop()}catch(e){}srcTrack=null}return}
  note('');warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;gotResult=false;trackOK=true;micUI();
- getSource().then(()=>{if(want){startRec();watchdog()}});keepAwake(true)});
+ startRec();watchdog();keepAwake(true)});
 async function getSource(){if(srcTrack&&srcTrack.readyState==='live')return;srcTrack=null;
  try{if(cfg.src==='meet'){const st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include',selfBrowserSurface:'exclude'});
    const a=st.getAudioTracks()[0];if(!a){st.getTracks().forEach(t=>t.stop());note('소리가 안 넘어왔어. 공유 창에서 팀즈 탭(또는 화면)을 고르고 "오디오 공유"를 켜줘. 지금은 마이크로 들을게.');return}
@@ -530,9 +528,6 @@ const jumpUI=()=>{const scrollable=document.body.scrollHeight>innerHeight+200;$(
 addEventListener('scroll',jumpUI,{passive:true});addEventListener('resize',jumpUI);
 $('#toTop').addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
 $('#toBot').addEventListener('click',()=>{unseen=0;scrollTo({top:document.body.scrollHeight,behavior:'smooth'});jumpUI()});
-$('#src').addEventListener('click',()=>{cfg.src=cfg.src==='meet'?'mic':'meet';saveCfg();renderHead();if(srcTrack){try{srcTrack.stop()}catch(e){}srcTrack=null}
- if(cfg.src==='meet')note('녹음 시작을 누르면 공유 창이 떠. 팀즈 탭이나 화면을 고르고 "오디오 공유"를 켜줘. 상대 목소리를 마이크 거치지 않고 바로 들어서 훨씬 깨끗해.');else note('');
- if(want){trackOK=true;getSource().then(()=>{if(want)startRec()})}});
 $('#titleEdit').addEventListener('click',()=>{const t=$('#title');t.focus();t.select()});
 $('#title').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
 $('#title').addEventListener('input',e=>{M().title=e.target.value;touch();renderSide()});
