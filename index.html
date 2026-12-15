@@ -1,96 +1,315 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>미팅 노트 접속 테스트</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>미팅 노트</title>
+<meta name="theme-color" content="#1a0f1f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="미팅 노트">
 <style>
-body{margin:0;background:#1a0f1f;color:#fff;font:16px/1.55 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
-.w{max-width:720px;margin:0 auto;padding:28px 16px 48px}
-h1{font-weight:300;font-size:36px;line-height:1.1;margin:0 0 6px}
-p.s{color:#bfaecb;margin:0 0 22px}
-button{font:inherit;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#ff8fa3;color:#1a0f1f;font-weight:600;cursor:pointer}
-button.g{background:#231529;color:#fff;border:1px solid #3b2a44}
-ul{list-style:none;padding:0;margin:20px 0}
-li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:12px 0;border-bottom:1px solid #3b2a44}
-li b{font-weight:600}li small{display:block;color:#bfaecb;font-size:14px}
-.i{font-weight:700}.ok{color:#7be0a5}.no{color:#ff8fa3}.wt{color:#8f7aa8}
-#heard{background:#231529;border-radius:12px;padding:12px;min-height:48px;color:#bfaecb;margin:10px 0}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-</style></head><body><div class="w">
-<h1>접속 테스트</h1>
-<p class="s">업무 컴퓨터 엣지에서 테스트 시작 누르고 아무 말이나 해봐. 끝나면 결과 복사해서 보내줘.</p>
-<div class="row"><button id="run">테스트 시작</button><button class="g" id="cp">결과 복사</button></div>
-<ul id="list"></ul>
-<p class="s" style="margin:0">마이크 테스트: 아무 말이나 해봐</p>
-<div id="heard">—</div>
+:root{color-scheme:dark;--bg:#1a0f1f;--pn:#231529;--ln:#3b2a44;--ink:#fff;--mu:#bfaecb;--ro:#ff8fa3;--du:#8f7aa8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--pn);border-radius:999px;min-height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:8px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ro);outline-offset:2px}
+svg{flex:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{border-bottom:1px solid var(--ln);padding:18px 0 16px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#title{flex:1;min-width:200px;background:none;border:0;font-size:clamp(28px,5vw,42px);font-weight:300;line-height:1.1;padding:4px 0}
+#past{background:var(--pn);border:1px solid var(--ln);border-radius:999px;min-height:44px;padding:0 12px;max-width:220px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+#mic{background:var(--ro);color:#1a0f1f;border:0;font-weight:700;min-height:56px;padding:0 22px 0 18px}
+#mic.on{background:#fff}
+#mic.on svg{animation:p 1s infinite}
+@keyframes p{50%{opacity:.3}}
+#stat{color:var(--mu);font-size:14px;margin-inline-end:auto}
+.tog{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mu);min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--ro)}
+#note{display:none;margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--pn);color:var(--mu);font-size:14px}
+#sync.on{border-color:var(--ro);color:var(--ro)}
+</style></head><body>
+
+<header><div class="wrap">
+<div class="top">
+<input id="title" aria-label="미팅 제목">
+<select id="past" aria-label="지난 미팅"></select>
 </div>
+<div class="bar">
+<button id="mic" aria-label="녹음"><svg id="micic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span id="micl">녹음 시작</span></button>
+<button id="lang" aria-label="말하는 언어"></button>
+<span id="stat">대기 중</span>
+<label class="tog"><input type="checkbox" id="auto" checked>자동 정리</label>
+<button id="sum">지금 정리</button>
+<button id="copy">복사</button>
+<button id="new">새 미팅</button>
+<button id="sync" aria-label="연동 설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span id="syncl">연동</span></button>
+</div>
+<p id="note"></p>
+</div></header>
+
+<style>
+.tabs{display:none;gap:8px;padding:12px 0}
+.tabs button{flex:1;justify-content:center}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;padding-top:20px;padding-bottom:48px}
+@media(max-width:899px){.tabs{display:flex}main{grid-template-columns:minmax(0,1fr);padding-top:4px}body[data-tab=live] #notes,body[data-tab=notes] #live{display:none}}
+h2{font-size:13px;font-weight:600;color:var(--du);margin:0 0 10px}
+#lines{list-style:none;margin:0;padding:0}
+#lines li{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;padding:12px 0;border-bottom:1px solid var(--ln)}
+#lines time{color:var(--du);font-size:13px;padding-top:3px;grid-row:span 2}
+#lines p{margin:0}
+.o{font-size:17px}
+.tr{color:var(--ro);margin-top:2px!important}
+.tr.wait{color:var(--du)}
+.tr.err{cursor:pointer;text-decoration:underline}
+#partial{color:var(--mu);font-style:italic;min-height:1.5em;margin:12px 0 0 56px}
+.add{display:flex;gap:8px;margin-top:14px}
+.add textarea,.add input{flex:1;background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;font-size:16px;resize:vertical;min-height:44px}
+.empty{color:var(--du);font-size:14px}
+</style>
+<div class="wrap">
+<div class="tabs"><button data-t="live" aria-selected="true">실시간</button><button data-t="notes" aria-selected="false">정리</button></div>
+<main>
+<section id="live">
+<h2>실시간 기록</h2>
+<ul id="lines"></ul>
+<p id="partial"></p>
+<form class="add" id="addf"><textarea id="addt" rows="1" placeholder="직접 입력해도 번역·정리돼"></textarea><button>추가</button></form>
+</section>
+
+<style>
+#notes{display:grid;gap:20px;align-content:start}
+.card{background:var(--pn);border-radius:16px;padding:18px}
+.card ul{margin:0;padding-inline-start:18px}
+.card li{margin:4px 0}
+#agenda,#todos{list-style:none;padding:0!important}
+#agenda li,#todos li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--ln);margin:0}
+#agenda li:last-child,#todos li:last-child{border:0}
+.ai{flex:1;overflow-wrap:anywhere}
+.chip{font-size:12px;border-radius:999px;padding:0 10px;min-height:28px;white-space:nowrap;color:var(--mu)}
+.chip.now{background:var(--ro);color:#1a0f1f;border-color:var(--ro)}
+.chip.done{color:var(--du);text-decoration:line-through}
+.x{min-height:28px;padding:0 8px;border:0;background:none;color:var(--du)}
+#todos input{width:20px;height:20px;margin-top:3px;accent-color:var(--ro)}
+#todos li.dn .ai{opacity:.5;text-decoration:line-through}
+.card .add input{background:var(--bg)}
+.tag{font-size:11px;color:var(--du);margin-inline-start:6px}
+</style>
+<section id="notes">
+<div class="card"><h2>할 일</h2><ul id="todos"></ul><form class="add" id="todof"><input id="todot" placeholder="할 일 추가"><button>추가</button></form></div>
+<div class="card"><h2>아젠다 <span class="tag">상태를 눌러서 바꿔</span></h2><ul id="agenda"></ul><form class="add" id="agf"><input id="agt" placeholder="미팅 전에 넣어두기"><button>추가</button></form></div>
+<div class="card"><h2>요약</h2><ul id="summary"></ul></div>
+</section>
+</main>
+</div>
+
+<style>
+.modal{display:none;position:fixed;inset:0;background:#000b;padding:16px;z-index:9;overflow:auto}
+.modal>div{max-width:560px;margin:6vh auto;background:var(--pn);border-radius:16px;padding:20px;display:grid;gap:12px}
+.modal h3{margin:0;font-size:20px;font-weight:600}
+.modal label{display:grid;gap:4px;font-size:14px;color:var(--mu)}
+.modal input,.modal textarea{background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;font-size:16px;width:100%}
+.modal textarea{font:13px/1.4 ui-monospace,monospace;height:40vh}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.pri{background:var(--ro);color:#1a0f1f;border:0;font-weight:700}
+.small{font-size:13px;color:var(--du);margin:0}
+</style>
+<div class="modal" id="syncm"><div>
+<h3>웹·앱 연동</h3>
+<p class="small">Supabase 정보를 넣으면 업무 컴퓨터랑 폰이 같은 기록을 봐. 한 기기에서 넣고 "연결 링크 복사"로 다른 기기에 열면 끝.</p>
+<label>Project URL<input id="surl" placeholder="https://xxxx.supabase.co" autocomplete="off"></label>
+<label>anon public key<input id="skey" autocomplete="off"></label>
+<label>방 코드 (아무도 모르게)<input id="sroom" autocomplete="off"></label>
+<div class="row"><button class="pri" id="ssave">저장</button><button id="slink">연결 링크 복사</button><button id="ssql">SQL 복사</button><button id="soff">연동 끄기</button><button id="sx">닫기</button></div>
+<p class="small" id="smsg"></p>
+</div></div>
+<div class="modal" id="copym"><div><p class="small">자동 복사가 막혀서 여기서 전체 선택 후 복사해줘</p><textarea id="copyt" readonly></textarea><button id="copyx">닫기</button></div></div>
+
 <script>
 {
-const checks=[
- ['browser','브라우저'],
- ['mic','마이크 권한'],
- ['speech','음성 인식 (구글 서버)'],
- ['tr','내장 번역 (한→영)'],
- ['lm','내장 AI (정리·할 일용)'],
- ['sum','내장 요약'],
- ['supa','Supabase 접속 (웹·앱 연동용)']];
-const R={};
-const list=document.getElementById('list');
-const draw=()=>{list.innerHTML='';checks.forEach(([k,n])=>{const r=R[k]||{s:'wt',m:'대기'};const li=document.createElement('li');
- const ic=document.createElement('span');ic.className='i '+r.s;ic.textContent=r.s==='ok'?'O':r.s==='no'?'X':'·';
- const d=document.createElement('div');const b=document.createElement('b');b.textContent=n;const sm=document.createElement('small');sm.textContent=r.m;d.append(b,sm);li.append(ic,d);list.append(li)})};
-const set=(k,s,m)=>{R[k]={s,m};draw()};
-draw();
-async function reach(k,url){set(k,'wt','확인 중…');
- const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);
- try{await fetch(url,{mode:'no-cors',cache:'no-store',signal:c.signal});set(k,'ok','열려 있음')}
- catch(e){set(k,'no','막혀 있음 ('+(e.name==='AbortError'?'시간 초과':'연결 실패')+')')}
- clearTimeout(t)}
-function speech(){
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){set('speech','no','이 브라우저엔 없음');return}
- set('speech','wt','듣는 중… 말해봐');
- const r=new SR();r.lang='ko-KR';r.interimResults=true;let got=false;
- r.onresult=e=>{const t=[...e.results].map(x=>x[0].transcript).join('');document.getElementById('heard').textContent=t;if(!got){got=true;set('speech','ok','됨')}};
- r.onerror=e=>{set('speech','no','안 됨 ('+e.error+(e.error==='network'?' · 구글 음성 서버 막힘':'')+')')};
- r.onend=()=>{if(!got&&R.speech.s==='wt')set('speech','no','아무 소리도 못 받음 · 다시 눌러봐')};
- try{r.start()}catch(e){set('speech','no','시작 실패')}
- setTimeout(()=>{try{r.stop()}catch(e){}},9000)}
-async function translate(){
- if(!('Translator' in self)){set('tr','no','없음 (꺼져 있거나 미지원)');return}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K='meetnote.v2',KC='meetnote.cfg';
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36);
+const dTitle=()=>{const d=new Date();return `${d.getMonth()+1}월 ${d.getDate()}일 미팅`};
+const newM=()=>({id:uid(),title:dTitle(),created:Date.now(),ts:Date.now(),lines:[],agenda:[],summary:[],todos:[]});
+const isKo=t=>/[가-힣]/.test(t);
+const hm=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const stat=t=>{$('#stat').textContent=t};
+const note=t=>{const n=$('#note');n.textContent=t;n.style.display=t?'block':'none'};
+
+let cfg={lang:'ko-KR',auto:true,cur:'',url:'',key:'',room:''};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(KC))||{})}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem(KC,JSON.stringify(cfg))}catch(e){}};
+if(location.hash.startsWith('#s=')){try{Object.assign(cfg,JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3))))));saveCfg()}catch(e){}history.replaceState(null,'',location.pathname)}
+let D;
+try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!D||!Array.isArray(D.list)||!D.list.length){const m=newM();D={list:[m]};cfg.cur=m.id}
+const M=()=>D.list.find(m=>m.id===cfg.cur)||D.list[0];
+const touch=()=>{M().ts=Date.now();save()};
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}schedulePush()}
+
+/* ---------- render ---------- */
+const lineHTML=l=>`<li><time>${hm(l.t)}</time><p class="o">${esc(l.o)}</p><p class="tr" id="tr_${esc(l.id)}"></p></li>`;
+function setTr(l){const el=document.getElementById('tr_'+l.id);if(!el)return;
+ const msg=l.tr||(l.err==='na'?'이 기기에선 번역 안 돼 · 엣지에서 번역된 건 연동으로 보여':l.err?'번역 실패 · 눌러서 다시':'번역 중…');
+ el.className='tr'+(l.tr?'':' wait')+(l.err&&!l.tr&&l.err!=='na'?' err':'');el.dataset.id=l.id;el.textContent=msg}
+function renderLines(){const m=M();$('#lines').innerHTML=m.lines.map(lineHTML).join('');m.lines.forEach(setTr)}
+const LAB={todo:'남음',now:'진행 중',done:'완료'};
+function renderNotes(){const m=M();
+ $('#agenda').innerHTML=m.agenda.length?m.agenda.map((a,i)=>`<li><span class="ai">${esc(a.item)}</span><button class="chip ${LAB[a.status]?a.status:'todo'}" data-ac="${i}">${LAB[a.status]||'남음'}</button><button class="x" data-ag="${i}" aria-label="삭제">×</button></li>`).join(''):'<li class="empty">미팅 전에 넣어두고 진행하면서 눌러서 체크해</li>';
+ $('#todos').innerHTML=m.todos.length?m.todos.map((t,i)=>`<li class="${t.done?'dn':''}"><input type="checkbox" data-td="${i}" ${t.done?'checked':''} aria-label="완료"><span class="ai">${esc(t.task)}${t.ai?'<span class="tag">자동</span>':''}</span><button class="x" data-tx="${i}" aria-label="삭제">×</button></li>`).join(''):'<li class="empty">정리하면 자동으로 뽑아줘. 직접 넣어도 돼</li>';
+ $('#summary').innerHTML=m.summary.length?m.summary.map(x=>`<li>${esc(x)}</li>`).join(''):'<li class="empty" style="list-style:none;margin-inline-start:-18px">정리하면 여기 나와</li>'}
+function renderHead(){const m=M();if(document.activeElement!==$('#title'))$('#title').value=m.title;
+ const list=[...D.list].sort((a,b)=>b.created-a.created);
+ $('#past').innerHTML=list.map(x=>`<option value="${esc(x.id)}"${x.id===m.id?' selected':''}>${esc(x.title)} · ${new Date(x.created).getMonth()+1}/${new Date(x.created).getDate()}</option>`).join('');
+ $('#lang').textContent=cfg.lang==='ko-KR'?'말하는 언어: 한국어':'말하는 언어: English';
+ $('#auto').checked=cfg.auto!==false;
+ $('#sync').classList.toggle('on',!!syncOn())}
+function renderAll(){renderHead();renderLines();renderNotes()}
+
+/* ---------- translation (on-device) ---------- */
+const hasTr='Translator' in self;
+const TR={};
+function getTr(s,t){const k=s+t;if(!TR[k])TR[k]=Translator.create({sourceLanguage:s,targetLanguage:t,monitor(mo){mo.addEventListener('downloadprogress',e=>{if(e.loaded<1)stat('번역 모델 받는 중 '+Math.round(e.loaded*100)+'%')})}}).catch(e=>{delete TR[k];throw e});return TR[k]}
+function warm(){if(!hasTr)return;getTr('ko','en').catch(()=>{});getTr('en','ko').catch(()=>{})}
+async function translate(l){
+ l.err=0;l.tr='';setTr(l);
+ if(!hasTr){l.err='na';setTr(l);return}
+ try{const ko=isKo(l.o);const t=await getTr(ko?'ko':'en',ko?'en':'ko');l.tr=(await t.translate(l.o)).trim()}
+ catch(e){l.err=1}
+ setTr(l);touch()}
+
+/* ---------- lines ---------- */
+let newSince=0;
+function nearBottom(){return innerHeight+scrollY>=document.body.scrollHeight-160}
+function addLine(text){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};m.lines.push(l);
+ const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(nb)scrollTo(0,document.body.scrollHeight);
+ touch();translate(l);newSince++;if(cfg.auto!==false&&newSince>=8&&sumReady)summarize()}
+
+/* ---------- summary (on-device) ---------- */
+const hasSum='Summarizer' in self;
+let SM=null,busy=false,sumReady=false;
+if(hasSum)Summarizer.availability().then(a=>{sumReady=a==='available'}).catch(()=>{});
+function getSM(){if(!SM){const mon={monitor(mo){mo.addEventListener('downloadprogress',e=>{if(e.loaded<1)stat('요약 모델 받는 중 '+Math.round(e.loaded*100)+'%')})}};
+ SM=Summarizer.create({type:'key-points',format:'plain-text',length:'medium',sharedContext:'A transcript of a work meeting.',expectedInputLanguages:['en'],outputLanguage:'en',...mon})
+  .catch(()=>Summarizer.create({type:'key-points',format:'plain-text',length:'medium',...mon}))
+  .then(s=>{sumReady=true;return s}).catch(e=>{SM=null;throw e})}return SM}
+const parse=t=>String(t||'').split('\n').map(s=>s.replace(/^\s*([*\-•]|\d+[.)])\s*/,'').trim()).filter(s=>s&&!/^none\.?$/i.test(s)&&!/^(no|there are no) action items/i.test(s));
+async function summarize(){
+ const m=M();if(busy||!m.lines.length)return;
+ if(!hasSum){note('이 브라우저엔 요약 기능이 없어. 업무 컴퓨터 엣지에서 정리하면 연동으로 여기도 보여.');return}
+ busy=true;newSince=0;$('#sum').textContent='정리 중…';
  try{
-  const a=await Translator.availability({sourceLanguage:'ko',targetLanguage:'en'});
-  if(a==='unavailable'){set('tr','no','한→영 지원 안 됨');return}
-  set('tr','wt',a==='available'?'번역 중…':'번역 모델 받는 중… (처음 한 번)');
-  const t=await Translator.create({sourceLanguage:'ko',targetLanguage:'en',monitor(m){m.addEventListener('downloadprogress',e=>set('tr','wt','모델 받는 중 '+Math.round(e.loaded*100)+'%'))}});
-  const out=await t.translate('오늘 미팅 고마워요');
-  set('tr','ok','됨 → "'+out+'"');
- }catch(e){set('tr','no','안 됨 ('+(e.name||'')+' '+(e.message||'')+')')}}
-async function lm(){
- if(!('LanguageModel' in self)){set('lm','no','없음 (꺼져 있거나 미지원)');return}
- try{const a=await LanguageModel.availability({expectedInputs:[{type:'text',languages:['en','ko']}],expectedOutputs:[{type:'text',languages:['en']}]}).catch(()=>LanguageModel.availability());
-  if(a==='unavailable'){set('lm','no','이 컴퓨터에선 못 씀');return}
-  set('lm','wt',a==='available'?'답 만드는 중…':'모델 받는 중… (처음 한 번, 몇 분 걸려)');
-  const s=await LanguageModel.create({monitor(m){m.addEventListener('downloadprogress',e=>set('lm','wt','모델 받는 중 '+Math.round(e.loaded*100)+'%'))}});
-  const out=await s.prompt('Reply with exactly: OK');
-  set('lm','ok','됨 → "'+out.trim().slice(0,40)+'"');
- }catch(e){set('lm','no','안 됨 ('+(e.name||'')+' '+(e.message||'')+')')}}
-async function summ(){
- if(!('Summarizer' in self)){set('sum','no','없음 (꺼져 있거나 미지원)');return}
- try{const a=await Summarizer.availability();set('sum',a==='unavailable'?'no':'ok',a==='available'?'됨':a==='unavailable'?'이 컴퓨터에선 못 씀':'있음 (모델 받으면 됨)')}
- catch(e){set('sum','no','안 됨 ('+(e.message||'')+')')}}
-document.getElementById('run').addEventListener('click',async()=>{
- const ua=navigator.userAgent;const e=ua.match(/Edg\/(\d+)/),c=ua.match(/Chrome\/(\d+)/);
- set('browser',e||c?'ok':'no',e?'Edge '+e[1]:c?'Chrome '+c[1]:'기타');
- translate();
- lm();
- summ();
- speech();
- reach('supa','https://supabase.com/favicon.ico');
- try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());set('mic','ok','허용됨')}
- catch(e){set('mic','no','막힘 ('+e.name+')')}
-});
-document.getElementById('cp').addEventListener('click',()=>{
- const t=checks.map(([k,n])=>(R[k]?.s==='ok'?'O ':R[k]?.s==='no'?'X ':'- ')+n+': '+(R[k]?.m||'안 함')).join('\n');
- navigator.clipboard.writeText(t).then(()=>{document.getElementById('cp').textContent='복사됨'}).catch(()=>{document.getElementById('heard').textContent=t})});
+  const sm=await getSM();
+  const en=m.lines.map(l=>isKo(l.o)?l.tr:l.o).filter(Boolean).join('\n');
+  if(!en)throw new Error('번역된 문장이 아직 없어');
+  const s1=await sm.summarize(en,{context:'Summarize the main points and decisions of this meeting.'});
+  const s2=await sm.summarize(en,{context:'List ONLY concrete action items someone agreed to do, each as "task (owner, deadline)" leaving out unknown parts. If there are none, output exactly: NONE'});
+  let toKo=null;try{toKo=await getTr('en','ko')}catch(e){}
+  const ko=async a=>toKo?Promise.all(a.map(x=>toKo.translate(x).catch(()=>x))):a;
+  m.summary=await ko(parse(s1));
+  const nt=await ko(parse(s2));
+  const keep=m.todos.filter(t=>!t.ai||t.done);const have=new Set(keep.map(t=>t.task));
+  m.todos=[...keep,...nt.filter(x=>!have.has(x)).map(x=>({task:x,done:false,ai:true}))];
+  touch();renderNotes();stat('정리 완료 '+hm(Date.now()));
+  if(document.body.dataset.tab==='live')$('[data-t=notes]').textContent='정리 •';
+ }catch(e){stat('정리 실패 · '+(e.message||'다시 눌러줘'))}
+ busy=false;$('#sum').textContent='지금 정리'}
+
+/* ---------- speech ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,want=false,recStart=0,tick=null;
+function micUI(){const on=want;$('#mic').classList.toggle('on',on);$('#micl').textContent=on?'녹음 중지':'녹음 시작';
+ $('#micic').innerHTML=on?'<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>':'<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>';
+ clearInterval(tick);if(on){recStart=recStart||Date.now();tick=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);stat('듣는 중 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))},1000)}else recStart=0}
+function startRec(){rec=new SR();rec.lang=cfg.lang;rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const t=r[0].transcript.trim();if(t)addLine(t)}else it+=r[0].transcript}$('#partial').textContent=it};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.')}else if(e.error!=='no-speech'&&e.error!=='aborted')stat('음성 인식: '+e.error)};
+ rec.onend=()=>{$('#partial').textContent='';if(want){try{rec.start()}catch(err){setTimeout(()=>{if(want)startRec()},300)}}else{micUI();if(cfg.auto!==false&&newSince>0&&sumReady)summarize()}};
+ try{rec.start()}catch(e){}}
+$('#mic').addEventListener('click',()=>{
+ if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
+ if(want){want=false;try{rec.stop()}catch(e){}micUI();return}
+ warm();want=true;micUI();startRec()});
+$('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want&&rec){try{rec.stop()}catch(e){}}});
+
+/* ---------- controls ---------- */
+$('#sum').addEventListener('click',()=>{warm();summarize()});
+$('#auto').addEventListener('change',e=>{cfg.auto=e.target.checked;saveCfg()});
+$('#title').addEventListener('input',e=>{M().title=e.target.value;touch();renderHead()});
+$('#past').addEventListener('change',e=>{cfg.cur=e.target.value;saveCfg();newSince=0;renderAll()});
+$('#new').addEventListener('click',()=>{if(want){want=false;try{rec.stop()}catch(e){}micUI()}const m=newM();D.list.push(m);cfg.cur=m.id;saveCfg();save();newSince=0;renderAll();stat('새 미팅')});
+function exportText(){const m=M();const L=[m.title,''];const sec=(h,a)=>{if(a.length){L.push('■ '+h);a.forEach(x=>L.push('- '+x));L.push('')}};
+ sec('요약',m.summary);sec('할 일',m.todos.map(t=>(t.done?'[x] ':'[ ] ')+t.task));sec('아젠다',m.agenda.map(a=>a.item+' ('+(LAB[a.status]||'남음')+')'));
+ if(m.lines.length){L.push('■ 전체 기록');m.lines.forEach(l=>{L.push(`[${hm(l.t)}] ${l.o}`);if(l.tr)L.push('    → '+l.tr)})}return L.join('\n')}
+function copyText(t,ok){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok).catch(()=>{$('#copyt').value=t;$('#copym').style.display='block';$('#copyt').select()})}
+$('#copy').addEventListener('click',()=>copyText(exportText(),()=>stat('복사했어')));
+$('#copyx').addEventListener('click',()=>{$('#copym').style.display='none'});
+$('#addf').addEventListener('submit',e=>{e.preventDefault();const v=$('#addt').value.trim();if(v){warm();addLine(v);$('#addt').value=''}});
+$('#addt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#addf').requestSubmit()}});
+$('#agf').addEventListener('submit',e=>{e.preventDefault();const v=$('#agt').value.trim();if(!v)return;M().agenda.push({item:v,status:'todo'});$('#agt').value='';touch();renderNotes()});
+$('#todof').addEventListener('submit',e=>{e.preventDefault();const v=$('#todot').value.trim();if(!v)return;M().todos.push({task:v,done:false});$('#todot').value='';touch();renderNotes()});
+$('#notes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=M();
+ if(b.dataset.ac!=null){const a=m.agenda[+b.dataset.ac];a.status={todo:'now',now:'done',done:'todo'}[a.status]||'now'}
+ else if(b.dataset.ag!=null)m.agenda.splice(+b.dataset.ag,1);
+ else if(b.dataset.tx!=null)m.todos.splice(+b.dataset.tx,1);else return;touch();renderNotes()});
+$('#notes').addEventListener('change',e=>{const c=e.target.closest('[data-td]');if(!c)return;M().todos[+c.dataset.td].done=c.checked;touch();renderNotes()});
+$('#lines').addEventListener('click',e=>{const p=e.target.closest('.tr.err');if(!p)return;const l=M().lines.find(x=>x.id===p.dataset.id);if(l)translate(l)});
+const setTab=t=>{document.body.dataset.tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));if(t==='notes')$('[data-t=notes]').textContent='정리'};
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.t)));
+
+/* ---------- sync (Supabase REST) ---------- */
+function syncOn(){return cfg.url&&cfg.key&&cfg.room}
+const base=()=>cfg.url.trim().replace(/\/+$/,'');
+const H=()=>({apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'});
+let pushT=null,remoteTs={};
+function schedulePush(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(push,800)}
+async function push(){if(!syncOn())return;
+ try{const r=await fetch(base()+'/rest/v1/meetings?on_conflict=id',{method:'POST',headers:{...H(),Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:cfg.room,data:D,updated_at:new Date().toISOString()})});
+  if(!r.ok)throw new Error(r.status);D.list.forEach(m=>remoteTs[m.id]=m.ts);$('#syncl').textContent='연동됨'}
+ catch(e){$('#syncl').textContent='연동 오류'}}
+async function pull(){if(!syncOn()||document.hidden)return;
+ try{const r=await fetch(base()+'/rest/v1/meetings?id=eq.'+encodeURIComponent(cfg.room)+'&select=data',{headers:H()});if(!r.ok)throw new Error(r.status);
+  const a=await r.json();const rd=a[0]&&a[0].data;$('#syncl').textContent='연동됨';
+  if(!rd||!Array.isArray(rd.list)){push();return}
+  const map=new Map(D.list.map(m=>[m.id,m]));let changed=false,need=false;const rmap=new Map();
+  for(const x of rd.list){if(!x||!x.id)continue;rmap.set(x.id,x);const l=map.get(x.id);if(!l||x.ts>l.ts){map.set(x.id,x);changed=true}}
+  for(const m of map.values()){const x=rmap.get(m.id);if(!x||m.ts>x.ts)need=true}
+  if(changed){const curLines=M().lines.length;D.list=[...map.values()];try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}
+   if(M().lines.length!==curLines||document.activeElement?.tagName!=='INPUT')renderAll();else{renderHead();renderNotes()}}
+  if(need)schedulePush()}
+ catch(e){$('#syncl').textContent='연동 오류'}}
+setInterval(pull,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+const SQL=`create table if not exists meetings (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table meetings enable row level security;
+create policy "room read" on meetings for select to anon using (true);
+create policy "room write" on meetings for insert to anon with check (true);
+create policy "room update" on meetings for update to anon using (true);`;
+function openSync(){$('#surl').value=cfg.url;$('#skey').value=cfg.key;$('#sroom').value=cfg.room||('room-'+uid()+uid());$('#smsg').textContent='';$('#syncm').style.display='block'}
+$('#sync').addEventListener('click',openSync);
+$('#sx').addEventListener('click',()=>{$('#syncm').style.display='none'});
+$('#ssave').addEventListener('click',async()=>{cfg.url=$('#surl').value.trim();cfg.key=$('#skey').value.trim();cfg.room=$('#sroom').value.trim();saveCfg();renderHead();$('#smsg').textContent='확인 중…';
+ await pull();$('#smsg').textContent=$('#syncl').textContent==='연동됨'?'연결됐어. 이제 "연결 링크 복사"로 폰에서 열어.':'연결 실패. URL·키 확인하고 SQL 실행했는지 봐줘.'});
+$('#slink').addEventListener('click',()=>{if(!syncOn()){$('#smsg').textContent='먼저 저장해줘';return}
+ const s=btoa(unescape(encodeURIComponent(JSON.stringify({url:cfg.url,key:cfg.key,room:cfg.room}))));
+ copyText(location.origin+location.pathname+'#s='+s,()=>{$('#smsg').textContent='복사했어. 폰으로 보내서 열면 연결돼. 링크는 남한테 주지 마.'})});
+$('#ssql').addEventListener('click',()=>copyText(SQL,()=>{$('#smsg').textContent='SQL 복사했어. Supabase SQL Editor에 붙여넣고 Run.'}));
+$('#soff').addEventListener('click',()=>{cfg.url=cfg.key=cfg.room='';saveCfg();renderHead();$('#syncl').textContent='연동';$('#smsg').textContent='연동 껐어'});
+
+setTab('live');saveCfg();renderAll();
+if(!SR)note('이 브라우저는 녹음을 못 해. 입력창에 키보드 받아쓰기로 넣어줘.');
+else if(!hasTr)note('이 기기에선 번역·요약이 안 돼. 업무 컴퓨터 엣지에서 처리된 건 연동하면 여기서도 보여.');
+if(syncOn())pull();
 }
 </script>
 </body></html>
