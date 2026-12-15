@@ -90,6 +90,7 @@ body[data-app=meet] #trApp{display:none}
 <button id="copy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>복사</button>
 <button id="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>새 미팅</button>
 <button id="sync" aria-label="연동 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span id="syncl">연동</span></button>
+<button id="gloss"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5zM8 7h7"/></svg>단어장</button>
 <button id="del">삭제</button>
 </div>
 </div>
@@ -212,6 +213,12 @@ h2 .tag{color:var(--fa);background:none;padding:0;margin:0}
 <div class="row"><button class="pri" id="ssave">저장</button><button class="sec" id="slink">연결 링크 복사</button><button id="ssql">SQL 복사</button><button id="soff">연동 끄기</button><button id="sx">닫기</button></div>
 <p class="small" id="smsg"></p>
 </div></div>
+<div class="modal" id="glossm"><div>
+<h3>단어장</h3>
+<p class="small">자주 나오는 이름·브랜드·용어를 한 줄에 하나씩 넣어줘. 잘못 알아들은 단어를 이걸 보고 고쳐줘.</p>
+<textarea id="glosst" style="height:30vh;font:15px/1.6 inherit" placeholder="닥터지&#10;블랙 스네일&#10;키비주얼&#10;Dr.G"></textarea>
+<div class="row"><button class="pri" id="glosss">저장</button><button id="glossx">닫기</button></div>
+</div></div>
 <div class="modal" id="copym"><div><p class="small">자동 복사가 막혀서 여기서 전체 선택 후 복사해줘</p><textarea id="copyt" readonly></textarea><button class="sec" id="copyx">닫기</button></div></div>
 
 <script>
@@ -241,7 +248,7 @@ const touch=()=>{M().ts=Date.now();save()};
 function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}schedulePush()}
 
 /* ---------- render ---------- */
-const lineHTML=l=>`<li><time>${hm(l.t)}</time><p class="o">${esc(l.o)}</p><p class="tr" id="tr_${esc(l.id)}"></p></li>`;
+const lineHTML=l=>`<li><time>${hm(l.t)}</time><p class="o" id="o_${esc(l.id)}">${esc(l.o)}</p><p class="tr" id="tr_${esc(l.id)}"></p></li>`;
 function setTr(l){const el=document.getElementById('tr_'+l.id);if(!el)return;
  const msg=l.tr||(l.err==='na'?'이 기기에선 번역 안 돼 · 엣지에서 번역된 건 연동으로 보여':l.err?'번역 실패 · 눌러서 다시':'번역 중…');
  el.className='tr'+(l.tr?'':' wait')+(l.err&&!l.tr&&l.err!=='na'?' err':'');el.dataset.id=l.id;el.textContent=msg}
@@ -281,9 +288,25 @@ async function translate(l){
 /* ---------- lines ---------- */
 let newSince=0;
 function nearBottom(){return innerHeight+scrollY>=document.body.scrollHeight-160}
+const gloss=()=>String(cfg.gloss||'').split('\n').map(x=>x.trim()).filter(Boolean);
+async function fixLine(l,m){
+ if(!hasLM||!lmReady)return;
+ const i=m.lines.indexOf(l);const ctx=m.lines.slice(Math.max(0,i-3),i).map(x=>x.o).join('\n')||'(없음)';const g=gloss();
+ try{const se=await lmSession();
+  const out=await Promise.race([se.prompt(`너는 회의 음성 인식 결과를 교정하는 역할이야. 잘못 알아들은 단어(발음이 비슷한 오인식, 띄어쓰기, 고유명사)만 고쳐. 문장을 다듬거나 요약하거나 내용을 바꾸지 마. 확실하지 않으면 그대로 둬. 교정된 문장 한 줄만 출력해.
+용어집: ${g.length?g.join(', '):'(없음)'}
+앞 문장들:
+${ctx}
+
+교정할 문장:
+${l.o}`),new Promise((_,rj)=>setTimeout(()=>rj(new Error('timeout')),5000))]);
+  if(se.destroy&&se!==LM)se.destroy();
+  const t=String(out).trim().split('\n')[0].replace(/^["'“]|["'”]$/g,'').trim();
+  if(t&&t!==l.o&&t.length<l.o.length*1.6+10){l.raw=l.o;l.o=t;const el=document.getElementById('o_'+l.id);if(el)el.textContent=t}
+ }catch(e){}}
 function addLine(text){const m=M();const l={id:uid(),t:Date.now(),o:text,tr:''};m.lines.push(l);
  const nb=nearBottom();$('#lines').insertAdjacentHTML('beforeend',lineHTML(l));setTr(l);if(nb)scrollTo(0,document.body.scrollHeight);
- touch();translate(l);newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
+ touch();fixLine(l,m).then(()=>translate(l));newSince++;if(cfg.auto!==false&&newSince>=8&&(sumReady||lmReady))summarize()}
 
 /* ---------- built-in AI (Prompt API) ---------- */
 const hasLM='LanguageModel' in self;
@@ -357,7 +380,8 @@ function commitPend(){const t=pend.trim();pend='';$('#partial').textContent='';i
 async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 function startRec(){
  if(rec){rec.onend=rec.onerror=rec.onresult=null;try{rec.abort()}catch(e){}}
- const r=rec=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;
+ const r=rec=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+ try{if('SpeechRecognitionPhrase' in window&&gloss().length)r.phrases=gloss().map(p=>new SpeechRecognitionPhrase(p,5))}catch(e){}
  r.onstart=()=>{everOk=true;lastAct=Date.now()};
  r.onresult=e=>{lastAct=Date.now();let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
@@ -372,7 +396,7 @@ function watchdog(){clearInterval(watch);watch=setInterval(()=>{if(!want){clearI
 $('#mic').addEventListener('click',()=>{
  if(!SR){note('이 브라우저는 녹음을 못 해. 아래 입력창에 키보드 받아쓰기로 넣어줘.');return}
  if(want){want=false;clearInterval(watch);try{rec.stop()}catch(e){}micUI();keepAwake(false);return}
- warm();want=true;everOk=false;restarts=0;micUI();startRec();watchdog();keepAwake(true)});
+ warm();if(hasLM)getLM().catch(()=>{});want=true;everOk=false;restarts=0;micUI();startRec();watchdog();keepAwake(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&want){keepAwake(true);if(Date.now()-lastAct>3000)startRec()}});
 $('#lang').addEventListener('click',()=>{cfg.lang=cfg.lang==='ko-KR'?'en-US':'ko-KR';saveCfg();renderHead();if(want&&rec){try{rec.stop()}catch(e){}}});
 
@@ -445,6 +469,9 @@ create policy "room write" on meetings for insert to anon with check (true);
 create policy "room update" on meetings for update to anon using (true);`;
 function openSync(){$('#surl').value=cfg.url;$('#skey').value=cfg.key;$('#sroom').value=cfg.room||('room-'+uid()+uid());$('#smsg').textContent='';$('#syncm').style.display='block'}
 $('#sync').addEventListener('click',openSync);
+$('#gloss').addEventListener('click',()=>{$('#glosst').value=cfg.gloss||'';$('#glossm').style.display='block';if(hasLM)getLM().catch(()=>{})});
+$('#glossx').addEventListener('click',()=>{$('#glossm').style.display='none'});
+$('#glosss').addEventListener('click',()=>{cfg.gloss=$('#glosst').value;saveCfg();$('#glossm').style.display='none';stat('단어장 저장했어');if(want)startRec()});
 $('#sx').addEventListener('click',()=>{$('#syncm').style.display='none'});
 $('#ssave').addEventListener('click',async()=>{cfg.url=$('#surl').value.trim();cfg.key=$('#skey').value.trim();cfg.room=$('#sroom').value.trim();saveCfg();renderHead();$('#smsg').textContent='확인 중…';
  await pull();$('#smsg').textContent=$('#syncl').textContent==='연동됨'?'연결됐어. 이제 "연결 링크 복사"로 폰에서 열어.':'연결 실패. URL·키 확인하고 SQL 실행했는지 봐줘.'});
