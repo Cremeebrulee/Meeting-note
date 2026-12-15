@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v15</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v16</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -415,8 +415,21 @@ function commitPend(){const t=pend.trim();pend='';$('#partial').textContent='';i
 async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 async function checkLocal(){local=false;try{if(SR.available){const a=await SR.available({langs:[cfg.lang],processLocally:true});
  if(a==='available')local=true;else if(a==='downloadable'||a==='downloading'){SR.install({langs:[cfg.lang],processLocally:true}).then(ok=>{if(ok){local=true;if(want&&rec){try{rec.stop()}catch(e){}}}}).catch(()=>{})}}}catch(e){}}
+let localTried=false;
+async function tryLocal(){if(localTried)return;localTried=true;
+ if(!SR.available){note('음성 인식 서버에 연결이 안 돼 (network). 이 엣지는 컴퓨터 안 음성 인식을 지원 안 해서 회사망에서 막힌 걸 수 있어.');return}
+ let a='';try{a=await SR.available({langs:[cfg.lang],processLocally:true})}catch(e){a='error:'+e.message}
+ if(a==='available'){local=true;note('서버 연결이 막혀서 컴퓨터 안 음성 인식으로 바꿨어.');startRec();return}
+ if(a==='downloadable'||a==='downloading'){showInstall();return}
+ note('음성 인식 서버에 연결이 안 돼 (network). 컴퓨터 안 음성 인식도 못 써 ('+a+').')}
+function showInstall(){const n=$('#note');n.style.display='block';n.textContent='서버 연결이 막혀 있어. 컴퓨터 안에서 듣는 음성 모델을 설치하면 돼 → ';
+ const b=document.createElement('button');b.className='pri';b.textContent='음성 모델 설치';b.style.minHeight='32px';b.style.marginInlineStart='6px';n.append(b);
+ b.addEventListener('click',async()=>{b.disabled=true;b.textContent='설치 중… (몇 분 걸릴 수 있어)';
+  try{const ok=await SR.install({langs:['ko-KR','en-US'],processLocally:true});if(ok){local=true;note('설치 끝! 이제 컴퓨터 안에서 들어.');if(want)startRec()}else note('설치가 안 됐어. 회사망에서 모델 다운로드가 막혔을 수 있어.')}
+  catch(e){note('설치 실패: '+(e.message||e))}})}
 function makeRec(){
  const r=new SR();r.lang=cfg.lang;r.continuous=false;r.interimResults=true;
+ if(local){try{r.processLocally=true}catch(e){}}
  r.onstart=()=>{active=true;everOk=true;if(lastErr){lastErr='';}};
  r.onresult=e=>{restarts=0;lastErr='';gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
@@ -424,7 +437,8 @@ function makeRec(){
   if(e.error==='no-speech'||e.error==='aborted'||e.error==='phrases-not-supported')return;
   lastErr=e.error;restarts++;
   
-  if(e.error==='network'&&!local)note('음성 인식 서버 연결이 불안정해 (network). 계속 이러면 알려줘.');
+  if(e.error==='network'&&!local){tryLocal();}
+  else if(local&&(e.error==='language-not-supported'||e.error==='service-not-allowed')){local=false;note('컴퓨터 안 음성 인식을 못 써서 서버 방식으로 돌아갔어 ('+e.error+')')}
   else if(e.error==='audio-capture')note('마이크를 다른 앱이 쓰고 있을 수 있어 (audio-capture). 팀즈 마이크 설정 확인해줘.');
   else note('음성 인식 오류: '+e.error)};
  r.onend=()=>{active=false;endedAt=Date.now();if(r!==rec)return;commitPend();
