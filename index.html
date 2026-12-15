@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v14</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v15</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -416,19 +416,19 @@ async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=awa
 async function checkLocal(){local=false;try{if(SR.available){const a=await SR.available({langs:[cfg.lang],processLocally:true});
  if(a==='available')local=true;else if(a==='downloadable'||a==='downloading'){SR.install({langs:[cfg.lang],processLocally:true}).then(ok=>{if(ok){local=true;if(want&&rec){try{rec.stop()}catch(e){}}}}).catch(()=>{})}}}catch(e){}}
 function makeRec(){
- const r=new SR();r.lang=cfg.lang;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+ const r=new SR();r.lang=cfg.lang;r.continuous=false;r.interimResults=true;
  r.onstart=()=>{active=true;everOk=true;if(lastErr){lastErr='';}};
- r.onresult=e=>{restarts=0;gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
+ r.onresult=e=>{restarts=0;lastErr='';gotResult=true;if(lastErr){lastErr='';note('')}let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal){const t=x[0].transcript.trim();pend='';if(t)addLine(t)}else it+=x[0].transcript}pend=it;$('#partial').textContent=it};
  r.onerror=e=>{
   if((e.error==='not-allowed'||e.error==='service-not-allowed')&&!everOk){want=false;micUI();note('마이크 권한이 막혔어. 주소창 왼쪽 자물쇠에서 마이크 허용해줘.');return}
   if(e.error==='no-speech'||e.error==='aborted'||e.error==='phrases-not-supported')return;
   lastErr=e.error;restarts++;
-  if(!plain&&!gotResult){plain=true;local=false;note('기본 모드로 다시 듣는 중… ('+e.error+')');return}
+  
   if(e.error==='network'&&!local)note('음성 인식 서버 연결이 불안정해 (network). 계속 이러면 알려줘.');
   else if(e.error==='audio-capture')note('마이크를 다른 앱이 쓰고 있을 수 있어 (audio-capture). 팀즈 마이크 설정 확인해줘.');
   else note('음성 인식 오류: '+e.error)};
  r.onend=()=>{active=false;endedAt=Date.now();if(r!==rec)return;commitPend();
-  if(want){const d=restarts>5?3000:restarts>2?1000:250;setTimeout(()=>{if(want&&r===rec&&!active){try{r.lang=cfg.lang;r.start()}catch(e){rec=makeRec();try{rec.start()}catch(e2){}}}},d)}
+  if(want){if(!lastErr)restarts=0;const d=lastErr?(restarts>5?3000:restarts>2?1000:400):60;setTimeout(()=>{if(want&&r===rec&&!active){try{r.lang=cfg.lang;r.start()}catch(e){rec=makeRec();try{rec.start()}catch(e2){}}}},d)}
   else{micUI();keepAwake(false);if(cfg.auto!==false&&newSince>0&&(sumReady||lmReady))summarize()}};
  return r}
 function startRec(){if(rec){rec.onend=rec.onerror=rec.onresult=rec.onstart=null;try{rec.abort()}catch(e){}}active=false;rec=makeRec();try{rec.start()}catch(e){}}
