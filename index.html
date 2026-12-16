@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v24</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v25</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -117,6 +117,7 @@ body[data-app=tr] #recbar{display:none}
 <button id="new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>새 미팅</button>
 <button id="sync" aria-label="연동 설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18.5 2v4h-4M5.5 22v-4h4"/></svg><span id="syncl">연동</span></button>
 <button id="gloss"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5zM8 7h7"/></svg>단어장</button>
+<button id="retr"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7M7.5 3v2M5.5 5c.8 3 3 5.5 6 7M10 5c-.8 3.5-3.2 6.5-6 8M13 21l4-9 4 9M14.5 18h5"/></svg>맥락 번역</button>
 <button id="del">삭제</button>
 </div>
 </div>
@@ -552,6 +553,13 @@ const jumpUI=()=>{const scrollable=document.body.scrollHeight>innerHeight+200;$(
 addEventListener('scroll',jumpUI,{passive:true});addEventListener('resize',jumpUI);
 $('#toTop').addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
 $('#toBot').addEventListener('click',()=>{unseen=0;scrollTo({top:document.body.scrollHeight,behavior:'smooth'});jumpUI()});
+let retrBusy=false;
+$('#retr').addEventListener('click',async()=>{if(retrBusy)return;
+ if(!hasLM||!lmReady){note('AI 보정이 켜져 있어야 돼. 잠깐 뒤에 다시 눌러줘.');if(hasLM)getLM().catch(()=>{});return}
+ const m=M();const todo=m.lines.filter(l=>l.tr&&!l.ctx);if(!todo.length){stat('이미 다 맥락 번역돼 있어');return}
+ retrBusy=true;const b=$('#retr');let n=0;b.lastChild.textContent='맥락 번역 0/'+todo.length;
+ for(const l of todo){refineTr(l);lmQ=lmQ.then(()=>{n++;b.lastChild.textContent='맥락 번역 '+n+'/'+todo.length})}
+ await lmQ;retrBusy=false;b.lastChild.textContent='맥락 번역';stat('맥락 번역 끝 ('+todo.length+'줄)')});
 $('#titleEdit').addEventListener('click',()=>{const t=$('#title');t.focus();t.select()});
 $('#title').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
 $('#title').addEventListener('input',e=>{M().title=e.target.value;touch();renderSide()});
