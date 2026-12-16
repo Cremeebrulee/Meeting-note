@@ -40,7 +40,7 @@ body[data-app=meet] #trApp{display:none}
 
 <div class="appbar"><div class="wrap">
 <button id="sideBtn" aria-label="미팅 목록"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
-<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v23</span>
+<span class="brand"><i><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg></i>미팅 노트</span><span style="font-size:11px;color:var(--fa)">v24</span>
 <nav class="apptabs"><button data-app="meet" aria-selected="true">미팅</button><button data-app="tr" aria-selected="false">번역</button></nav>
 </div></div>
 
@@ -147,6 +147,7 @@ h2{font-size:14px;font-weight:700;color:var(--ink);margin:0 0 8px;display:flex;a
 .o.fx{cursor:help}.o.fx::after{content:'AI 보정';font-size:10px;color:var(--g);background:var(--gl);border-radius:4px;padding:1px 4px;margin-inline-start:6px;vertical-align:2px}
 .tr{color:var(--g);margin-top:3px!important;font-size:15px}
 .tr.wait{color:var(--fa)}
+.tr.ctx::after{content:'맥락';font-size:10px;color:var(--g);border:1px solid var(--gl);border-radius:4px;padding:0 4px;margin-inline-start:6px;vertical-align:2px}
 .tr.err{cursor:pointer;text-decoration:underline;color:var(--red)}
 #partial{color:var(--fa);font-style:italic;min-height:1.5em;margin:12px 0 0 56px}
 .add{display:flex;gap:8px;margin-top:14px}
@@ -305,7 +306,7 @@ function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}schedule
 const lineHTML=l=>`<li><time>${hm(l.t)}</time><p class="o" id="o_${esc(l.id)}">${esc(l.o)}</p><p class="tr" id="tr_${esc(l.id)}"></p></li>`;
 function setTr(l){const el=document.getElementById('tr_'+l.id);if(!el)return;
  const msg=l.tr||(l.err==='na'?'이 기기에선 번역 안 돼 · 엣지에서 번역된 건 연동으로 보여':l.err?'번역 실패 · 눌러서 다시':'번역 중…');
- el.className='tr'+(l.tr?'':' wait')+(l.err&&!l.tr&&l.err!=='na'?' err':'');el.dataset.id=l.id;el.textContent=msg}
+ el.className='tr'+(l.tr?'':' wait')+(l.err&&!l.tr&&l.err!=='na'?' err':'')+(l.ctx?' ctx':'');el.dataset.id=l.id;el.textContent=msg}
 function renderLines(){unseen=0;setTimeout(()=>{try{jumpUI()}catch(e){}},0);const m=M();$('#lines').innerHTML=m.lines.map(lineHTML).join('');m.lines.forEach(l=>{setTr(l);if(l.raw)markFixed(l)})}
 const LAB={todo:'남음',now:'진행 중',done:'완료'};
 function renderNotes(){const m=M();
@@ -329,7 +330,30 @@ async function translate(l){
  if(!hasTr){l.err='na';setTr(l);return}
  try{const src=isKo(l.o)?'ko':'en';const t=await getTr(src,src==='ko'?'en':'ko');l.tr=(await t.translate(l.o)).trim()}
  catch(e){l.err=1}
- setTr(l);touch()}
+ setTr(l);touch();
+ if(hasLM&&lmReady&&l.tr)refineTr(l)}
+let lmQ=Promise.resolve();
+function refineTr(l){const m=M();const id=l.id;
+ lmQ=lmQ.then(async()=>{const i=m.lines.findIndex(x=>x.id===id);if(i<0)return;
+  const src=isKo(l.o)?'ko':'en';const to=src==='ko'?'English':'Korean (자연스러운 존댓말 구어체)';
+  const prev=m.lines.slice(Math.max(0,i-4),i).map(x=>`- ${x.o}${x.tr?'  →  '+x.tr:''}`).join('\n')||'(없음)';
+  try{const se=await lmSession();
+   const out=await Promise.race([se.prompt(`You are a live interpreter at a business meeting of a Korean beauty brand team. Translate the LAST utterance into natural ${to}, using the conversation so far to resolve what pronouns, omitted subjects and vague words refer to. Sound like a person speaking in a meeting, not a dictionary. Keep names, product names, numbers. Do not add information. Output only the translation.
+
+${meetCtx(m)}
+
+Conversation so far (original → translation):
+${prev}
+
+LAST utterance:
+${l.o}
+
+Rough draft translation (may be too literal):
+${l.tr}`),new Promise((_,rj)=>setTimeout(()=>rj(new Error('t')),10000))]);
+   if(se.destroy&&se!==LM)se.destroy();
+   const t=String(out).trim().replace(/^["“]|["”]$/g,'');
+   if(t&&t.length<l.o.length*4+40&&(src==='ko'?!isKo(t):isKo(t))){l.tr=t;l.ctx=1;setTr(l);touch()}
+  }catch(e){}})}
 
 /* ---------- lines ---------- */
 let newSince=0;
